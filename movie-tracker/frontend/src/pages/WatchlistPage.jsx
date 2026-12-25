@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMovieList } from '../context/MovieContext';
 import GenrePicker from '../components/GenrePicker';
 import MovieGrid from '../components/MovieGrid';
+import { OngoingActions, OngoingToggle } from '../components/Ongoing';
 import SearchBar from '../components/SearchBar';
 import ToggleGroup, { MEDIA_TYPES } from '../components/ToggleGroup';
 import { languageName } from '../lib/constants';
@@ -46,13 +47,7 @@ export default function WatchlistPage() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
         <h1 className="page-title">Watchlist <span className="muted" style={{ fontSize: 16 }}>({total})</span></h1>
         <ToggleGroup label="Type" options={MEDIA_TYPES} value={mediaType} onChange={setMediaType} />
-        {(ongoingCount > 0 || ongoingOnly) && (
-          <button onClick={() => setOngoingOnly(o => !o)} aria-pressed={ongoingOnly}
-            className={`btn btn-ghost btn-sm btn-ongoing ${ongoingOnly ? 'is-on' : ''}`}>
-            <span className="ongoing-dot" />
-            Ongoing ({ongoingCount})
-          </button>
-        )}
+        <OngoingToggle count={ongoingCount} on={ongoingOnly} onChange={setOngoingOnly} />
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort by" className="input input-sm input-auto">
             {SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -77,14 +72,8 @@ export default function WatchlistPage() {
       <MovieGrid
         empty={isNarrowed ? 'Nothing on your watchlist matches these filters.'
           : 'Your watchlist is empty. Search for movies above to add them.'}
-        renderActions={(m, openForm) => (
-          <>
-            {m.watch_status === 'ongoing' && <span className="tag-ongoing">Ongoing</span>}
-            <button onClick={openForm} className="btn btn-primary btn-sm">
-              {m.watch_status === 'ongoing' ? 'Continue' : 'Mark Watched'}
-            </button>
-          </>
-        )}
+        renderActions={(m, openForm) => m.watch_status === 'ongoing' ? <OngoingActions onContinue={openForm} />
+          : <button onClick={openForm} className="btn btn-primary btn-sm">Mark Watched</button>}
       />
     </div>
   );

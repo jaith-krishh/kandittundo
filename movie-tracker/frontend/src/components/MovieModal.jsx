@@ -62,9 +62,10 @@ export default function MovieModal({ movie, initialView = 'info', onClose }) {
     ? editMovie(movie._id, form.payload())
     : markWatched(movie._id, form.payload()));
 
-  // Shows on the watchlist: keep the progress without moving to Watched
+  // Shows on the watchlist: keep the progress without moving to Watched. The date tells which year
+  // the watched hours belong to.
   const handleSaveProgress = () =>
-    save(() => editMovie(movie._id, { ...form.seasonPayload(), watch_status: 'ongoing' }));
+    save(() => editMovie(movie._id, { ...form.seasonPayload(), watch_status: 'ongoing', date_watched: new Date().toISOString() }));
   const handleFinish = (watch_status) =>
     save(() => markWatched(movie._id, { ...form.payload(), watch_status }));
   const handleDropped = () => {

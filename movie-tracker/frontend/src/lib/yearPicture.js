@@ -72,7 +72,7 @@ export async function drawYearPicture(canvas, { review, people, name, site }) {
   write(ctx, [
     review.films && `${review.films} ${review.films === 1 ? 'film' : 'films'}`,
     review.shows && `${review.shows} ${review.shows === 1 ? 'show' : 'shows'}`,
-    people?.hours && `${people.hours} hours of films`
+    people?.hours && `${people.hours} hours watched`
   ].filter(Boolean).join('  ·  '), EDGE, 525, { size: 36, color: COLORS.muted });
 
   let y = 605;

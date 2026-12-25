@@ -122,6 +122,8 @@ router.put('/ranking', async (req, res) => {
 });
 
 // One page of the user's list: { movies, total }. Filters, sorting and search all happen here.
+// With status=watched, ongoing=first or last adds the shows still being watched. They live on the
+// watchlist and have no watched date, so they form a block before or after the rest.
 router.get('/', async (req, res) => {
   try {
     const filter = buildFilter(req.query, req.user._id);
@@ -130,14 +132,27 @@ router.get('/', async (req, res) => {
     const limit = int(req.query.limit, { min: 1, max: MAX_PAGE_SIZE, fallback: PAGE_SIZE });
     const offset = int(req.query.offset, { min: 0, max: 1e6, fallback: 0 });
 
-    const [movies, total] = await Promise.all([
+    const list = (where, skip, count) =>
       // _id breaks ties, otherwise equal ratings could repeat or go missing between pages
-      Movie.find(filter).sort({ [field]: direction, _id: direction }).skip(offset).limit(limit)
+      Movie.find(where).sort({ [field]: direction, _id: direction }).skip(skip).limit(count)
         // Titles A-Z whatever their capitals. Only there: the indexes for the other orders don't fit a collation.
-        .collation(field === 'title' ? { locale: 'en' } : undefined),
-      Movie.countDocuments(filter)
-    ]);
-    res.json({ movies, total });
+        .collation(field === 'title' ? { locale: 'en' } : undefined);
+
+    const blocks = [filter];
+    if (filter.status === 'watched' && ['first', 'last'].includes(req.query.ongoing)) {
+      const ongoing = { ...filter, status: 'watchlist', watch_status: 'ongoing' };
+      if (req.query.ongoing === 'first') blocks.unshift(ongoing); else blocks.push(ongoing);
+    }
+    const counts = await Promise.all(blocks.map(where => Movie.countDocuments(where)));
+    let total = 0;
+    const parts = blocks.map((where, i) => {
+      const start = total; // where this block begins in the whole list
+      total += counts[i];
+      const from = Math.max(offset, start);
+      const to = Math.min(offset + limit, total);
+      return to > from ? list(where, from - start, to - from) : [];
+    });
+    res.json({ movies: (await Promise.all(parts)).flat(), total });
   } catch (err) {
     sendError(res, err, 'get movies');
   }

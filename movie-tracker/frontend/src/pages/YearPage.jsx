@@ -74,7 +74,7 @@ export default function YearPage({ id }) {
       <Tiles tiles={[
         ['Films', review.films],
         ['TV Shows', review.shows],
-        ['Hours of Films', people ? people.hours : peopleFailed ? 'N/A' : '...'],
+        ['Hours Watched', people ? people.hours : peopleFailed ? 'N/A' : '...'],
         ['Avg Rating', review.avgRating ?? 'N/A']
       ]} />
 

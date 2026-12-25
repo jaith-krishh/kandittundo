@@ -13,6 +13,7 @@ import * as api from '../src/api';
 import { MovieProvider } from '../src/context/MovieContext';
 import SearchPreviewModal from '../src/components/SearchPreviewModal';
 import RankingPage from '../src/pages/RankingPage';
+import WatchedPage from '../src/pages/WatchedPage';
 import WatchlistPage from '../src/pages/WatchlistPage';
 import { toDateInput } from '../src/lib/dates';
 
@@ -89,7 +90,7 @@ it('saves progress on a show, including seasons without a rating', async () => {
   await waitFor(() => expect(api.updateMovie).toHaveBeenCalled());
   expect(api.updateMovie.mock.calls[0][1]).toEqual({
     season_ratings: [{ season: 1, rating: null, remarks: '' }, { season: 2, rating: 9, remarks: '' }],
-    total_seasons: 3, watch_status: 'ongoing'
+    total_seasons: 3, watch_status: 'ongoing', date_watched: expect.any(String)
   });
 });
 
@@ -129,6 +130,23 @@ it('reorders the ranking of a year and saves once; a new year starts fresh', asy
   await waitFor(() => expect(api.saveRanking).toHaveBeenCalled(), { timeout: 2000 });
   expect(api.saveRanking).toHaveBeenCalledTimes(1);
   expect(api.saveRanking).toHaveBeenCalledWith(year - 1, ['b', 'a', 'c'], expect.any(String));
+});
+
+it('an ongoing show stays in Watched while saving progress, and after finishing it', async () => {
+  let saved = { ...show, watch_status: 'ongoing', season_ratings: [{ season: 1, rating: 8 }] };
+  api.getMovieIndex.mockResolvedValue([saved]);
+  api.getMovies.mockResolvedValue({ movies: [saved], total: 1 });
+  api.updateMovie.mockImplementation(async (id, changes) => (saved = { ...saved, ...changes }));
+  render(<MovieProvider><WatchedPage /></MovieProvider>);
+  await screen.findByText('Ongoing (1)');
+  for (const button of ['Save Progress', 'Completed']) {
+    await userEvent.click(await screen.findByText('Continue'));
+    await userEvent.click(await screen.findByText(button));
+    await waitFor(() => expect(screen.queryByText(button)).toBeNull());
+    screen.getByText('Dark');
+  }
+  expect(saved.status).toBe('watched');
+  expect(screen.queryByText('Continue')).toBeNull();
 });
 
 it('filters and sorts the watchlist', async () => {

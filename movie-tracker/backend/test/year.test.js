@@ -46,11 +46,47 @@ test('top directors and actors come from new films of the year, without the mont
   await me.put('/movies/ranking').send({ year: 2026, ids: [favourite._id] }).expect(200);
   const id = (name) => [...name].reduce((n, c) => n * 7 + c.charCodeAt(0), 0) % 1e6;
   ctx.tmdb = (path) => {
+    if (path.startsWith('/tv')) return {};
     const [director, actor] = films[path.split('/')[2]];
     return { runtime: 120, credits: { crew: [{ id: id(director), name: director, job: 'Director' }], cast: [{ id: id(actor), name: actor }] } };
   };
   const { body } = await me.get('/movies/year/2026/people').expect(200);
   assert.deepEqual(body.directors.map(p => [p.name, p.count]), [['Favourite Director', 1], ['Rated Director', 1]]);
   assert.deepEqual(body.actors.map(p => [p.name, p.count]), [['Lead', 2]]);
-  assert.equal(body.hours, 8); // all four films
+  assert.equal(body.hours, 8); // all four films; nothing is known about the show
+});
+
+test('hours include the seasons of shows that were watched, also of shows not finished yet', async () => {
+  const me = await login();
+  const date_watched = '2026-05-01T10:00:00Z';
+  const seasons = (...numbers) => numbers.map(season => ({ season, rating: null }));
+  const add = (fields) => me.post('/movies').send(movie({ media_type: 'tv', date_watched, ...fields })).expect(201);
+  const hours = async (year = 2026) => (await me.get(`/movies/year/${year}/people`).expect(200)).body.hours;
+  let asked = 0;
+  // Every season has 10 episodes of an hour, two of them not out yet; season 2 has no lengths
+  ctx.tmdb = (path, params) => {
+    if (path.startsWith('/movie')) return { runtime: 120 };
+    asked++;
+    const show = { episode_run_time: [30], seasons: [1, 2, 3].map(n => ({ season_number: n, air_date: '2020-01-01' })) };
+    for (const [, n] of params.append_to_response.matchAll(/season\/(\d+)/g)) {
+      show[`season/${n}`] = { episodes: Array.from({ length: 10 }, (_, i) => ({ air_date: i < 8 ? '2020-01-01' : '2999-01-01', runtime: n === '2' ? null : 60 })) };
+    }
+    return show;
+  };
+  await add({ media_type: 'movie' });
+  assert.equal(await hours(), 2);
+  await add({ season_ratings: seasons(1), status: 'watchlist', watch_status: 'ongoing' });
+  assert.equal(await hours(), 10);
+  await add({ season_ratings: seasons(1, 2), watch_status: 'dropped' }); // 8 + 4
+  assert.equal(await hours(), 22);
+  await add({}); // finished, nothing ticked: all three seasons, 8 + 4 + 8
+  assert.equal(await hours(), 42);
+  await add({ watch_status: 'dropped' });
+  await add({ season_ratings: seasons(1), status: 'watchlist' });
+  await add({ season_ratings: seasons(1), date_watched: '2025-05-01T10:00:00Z' });
+  const before = asked;
+  assert.equal(await hours(), 42);
+  assert.equal(asked, before); // all remembered
+  assert.equal(await hours(2025), 8);
+  assert.equal((await me.get('/movies/year/2026').expect(200)).body.shows, 3); // ongoing isn't finished, so not counted
 });

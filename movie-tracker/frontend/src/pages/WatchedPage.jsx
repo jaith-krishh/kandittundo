@@ -4,6 +4,7 @@ import { useMovieList } from '../context/MovieContext';
 import { toCSV } from '../lib/csv';
 import GenrePicker from '../components/GenrePicker';
 import MovieGrid from '../components/MovieGrid';
+import { OngoingActions, OngoingToggle } from '../components/Ongoing';
 import ToggleGroup, { MEDIA_TYPES } from '../components/ToggleGroup';
 
 const NO_FILTERS = { genre: [], minRating: '', maxRating: '', rewatch: '' };
@@ -23,16 +24,23 @@ export default function WatchedPage() {
   const [sortOrder, setSortOrder] = useState('desc');
   const [filters, setFilters] = useState(NO_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
+  const [ongoingOnly, setOngoingOnly] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   // Only send what is set
   const params = Object.fromEntries(Object.entries({
-    status: 'watched', sortBy, sortOrder, q: q.trim(), mediaType: mediaType === 'all' ? '' : mediaType, ...filters
+    status: 'watched', sortBy, sortOrder,
+    // What is being watched now comes before the latest watched titles
+    ongoing: sortBy === 'date_watched' && sortOrder === 'desc' ? 'first' : 'last',
+    watchStatus: ongoingOnly ? 'ongoing' : '',
+    q: q.trim(), mediaType: mediaType === 'all' ? '' : mediaType, ...filters
   }).filter(([, v]) => v.length));
-  const { total } = useMovieList(params);
+  const { total, index } = useMovieList(params);
+  const ongoingCount = index.filter(m => m.status === 'watchlist' && m.watch_status === 'ongoing'
+    && (mediaType === 'all' || m.media_type === mediaType)).length;
 
   const hasFilters = Object.values(filters).some(v => v.length);
-  const isNarrowed = hasFilters || params.q || params.mediaType;
+  const isNarrowed = hasFilters || ongoingOnly || params.q || params.mediaType;
   const setFilter = (name, value) => setFilters(prev => ({ ...prev, [name]: value }));
 
   // Exports everything that matches, not just the titles loaded so far
@@ -52,6 +60,7 @@ export default function WatchedPage() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
         <h1 className="page-title">Watched <span className="muted" style={{ fontSize: 16 }}>({total})</span></h1>
         <ToggleGroup label="Type" options={MEDIA_TYPES} value={mediaType} onChange={setMediaType} />
+        <OngoingToggle count={ongoingCount} on={ongoingOnly} onChange={setOngoingOnly} />
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search watched..."
             aria-label="Search watched" className="input input-sm" style={{ width: 180 }} />
@@ -97,7 +106,8 @@ export default function WatchedPage() {
         </div>
       )}
 
-      <MovieGrid empty={isNarrowed ? 'Nothing matches these filters.' : 'No watched movies yet. Mark movies from your watchlist as watched.'} />
+      <MovieGrid empty={isNarrowed ? 'Nothing matches these filters.' : 'No watched movies yet. Mark movies from your watchlist as watched.'}
+        renderActions={(m, openForm) => m.status === 'watchlist' && <OngoingActions onContinue={openForm} />} />
     </div>
   );
 }

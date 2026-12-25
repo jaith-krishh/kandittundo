@@ -3,6 +3,7 @@ const { mapLimit } = require('./mapLimit');
 const { rankByYear } = require('./ranking');
 const { monthKey, offsetMinutes } = require('./stats');
 const { getTitle } = require('./titles');
+const { getShowMinutes } = require('./watchTime');
 
 const TOP = 5;
 const BEST = 10;
@@ -20,10 +21,10 @@ const countUp = (names) => {
 };
 
 // Titles watched in a calendar year, as seen in the user's time zone
-function watchedIn(userId, year, tz) {
+function watchedIn(userId, year, tz, which = { status: 'watched' }) {
   const start = (y) => new Date(Date.UTC(y, 0, 1) - offsetMinutes(tz) * 60000);
-  return Movie.find({ userId, status: 'watched', date_watched: { $gte: start(year), $lt: start(year + 1) } })
-    .select('movie_id media_type title poster_url release_year genres original_language rating date_watched rank rank_year')
+  return Movie.find({ userId, ...which, date_watched: { $gte: start(year), $lt: start(year + 1) } })
+    .select('movie_id media_type title poster_url release_year genres original_language rating date_watched rank rank_year status watch_status season_ratings')
     .sort({ date_watched: 1, _id: 1 }).lean();
 }
 
@@ -55,12 +56,17 @@ async function getYearReview(userId, year, tz) {
   };
 }
 
-// Needs a TMDB request per film the first time, so it is loaded separately.
-// Films only: nobody knows how many episodes of a show were watched.
+// Shows still being watched: their date is when progress was last saved
+const ONGOING = { status: 'watchlist', watch_status: 'ongoing', media_type: 'tv' };
+
+// Needs a TMDB request per title the first time, so it is loaded separately
 async function getYearPeople(userId, year, tz) {
-  const films = rankByYear(await watchedIn(userId, year, tz), tz).filter(m => m.media_type === 'movie').slice(-MAX_LOOKUPS);
+  const [watched, ongoing] = await Promise.all([watchedIn(userId, year, tz), watchedIn(userId, year, tz, ONGOING)]);
+  const films = rankByYear(watched, tz).filter(m => m.media_type === 'movie').slice(-MAX_LOOKUPS);
+  const shows = [...watched.filter(m => m.media_type === 'tv'), ...ongoing].slice(-MAX_LOOKUPS);
   const details = await mapLimit(films, PARALLEL, m => getTitle('movie', m.movie_id));
-  const minutes = details.reduce((sum, d) => sum + (d?.runtime || 0), 0);
+  const showMinutes = await mapLimit(shows, PARALLEL, getShowMinutes).catch(() => []); // the rest still counts
+  const minutes = [...details.map(d => d?.runtime), ...showMinutes].reduce((sum, n) => sum + (n || 0), 0);
 
   // Directors and actors come from the new films of the year, the user's favourites first
   const newFilms = films.map((m, i) => ({ ...m, details: details[i] }))

@@ -6,6 +6,11 @@ const MovieContext = createContext();
 
 const EMPTY_LIST = { movies: [], total: 0, loading: true, loadingMore: false, error: false };
 
+const isOngoing = (movie) => movie.status === 'watchlist' && movie.watch_status === 'ongoing';
+// Whether a title is still on the page loaded with these filters
+const belongs = (movie, { status, ongoing, watchStatus }) =>
+  (!status || movie.status === status || (ongoing && isOngoing(movie))) && (!watchStatus || movie.watch_status === watchStatus);
+
 export function MovieProvider({ children }) {
   // The page of titles on screen
   const [list, setList] = useState(EMPTY_LIST);
@@ -85,7 +90,7 @@ export function MovieProvider({ children }) {
     setIndex(prev => prev.map(m => m._id === id ? movie : m));
     changed();
     // A title that moved to the other list no longer belongs on this page
-    if (params.current.status && movie.status !== params.current.status) dropFromList(id);
+    if (!belongs(movie, params.current)) dropFromList(id);
     else setList(prev => ({ ...prev, movies: prev.movies.map(m => m._id === id ? movie : m) }));
     return movie;
   };

@@ -17,10 +17,10 @@ const MOVIE_LANGUAGES = [['all', 'All'], ['en', 'English'], ['ml', 'Malayalam'],
 const DIRECTOR_LANGUAGES = [['', 'For you'], ...MOVIE_LANGUAGES.slice(1), ['te', 'Telugu'], ['kn', 'Kannada']];
 
 // A small look at one of the user's lists
-function ListPeek({ status, title, sortBy, onSelect }) {
+function ListPeek({ status, title, sortBy, ongoing, onSelect }) {
   const { revision } = useMovies();
   const { openPage } = useNav();
-  const { data, error, retry } = useData(`peek:${status}`, () => getMovies({ status, sortBy, limit: 6 }), revision);
+  const { data, error, retry } = useData(`peek:${status}`, () => getMovies({ status, sortBy, ongoing, limit: 6 }), revision);
   return (
     <section className="panel list-peek" aria-label={title}>
       <button type="button" className="list-peek-head" onClick={() => openPage(status)}>
@@ -135,7 +135,7 @@ export default function HomePage() {
 
       <div className="list-peeks">
         <ListPeek status="watchlist" title="Watchlist" sortBy="date_added" onSelect={setEntry} />
-        <ListPeek status="watched" title="Watched" sortBy="date_watched" onSelect={setEntry} />
+        <ListPeek status="watched" title="Watched" sortBy="date_watched" ongoing="last" onSelect={setEntry} />
       </div>
 
       <Row title={suggestions.data?.personal === false ? 'Popular Right Now' : 'Suggested for You'}

@@ -127,6 +127,28 @@ test('every year has its own ranking', async () => {
   await me.put(URL).send({}).expect(400);
 });
 
+test('shows still being watched can be listed with the watched ones, across pages', async () => {
+  const me = await login();
+  const show = (title, fields) => ({ title, media_type: 'tv', status: 'watchlist', ...fields });
+  await add(me, { title: 'Old', date_watched: '2026-01-01T10:00:00Z' }, { title: 'New', date_watched: '2026-05-01T10:00:00Z', genres: ['Drama'] },
+    show('Dark', { watch_status: 'ongoing', genres: ['Drama'] }), show('Lost', { watch_status: 'ongoing' }), show('Not started'));
+  const list = async (query) => {
+    const { body } = await me.get(`/movies?status=watched&sortBy=date_watched&${query}`).expect(200);
+    return `${body.movies.map(m => m.title).join(' ')} (${body.total})`;
+  };
+  assert.equal(await list(''), 'New Old (2)');
+  assert.equal(await list('ongoing=first'), 'Lost Dark New Old (4)');
+  assert.equal(await list('ongoing=last'), 'New Old Lost Dark (4)');
+  assert.equal(await list('ongoing=first&limit=3'), 'Lost Dark New (4)');
+  assert.equal(await list('ongoing=first&limit=3&offset=3'), 'Old (4)');
+  assert.equal(await list('ongoing=last&limit=1&offset=2'), 'Lost (4)');
+  assert.equal(await list('ongoing=last&offset=9'), ' (4)');
+  assert.equal(await list('ongoing=first&genre=Drama'), 'Dark New (2)');
+  assert.equal(await list('ongoing=first&watchStatus=ongoing'), 'Lost Dark (2)');
+  const { body } = await me.get('/movies?status=watchlist').expect(200);
+  assert.equal(body.total, 3); // still on the watchlist too
+});
+
 test('bulk add counts added, duplicate and failed titles', async () => {
   const me = await login();
   const [one, two] = [movie(), movie()];
