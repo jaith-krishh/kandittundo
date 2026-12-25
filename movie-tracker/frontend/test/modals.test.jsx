@@ -111,16 +111,24 @@ it('marking a searched show as watched keeps the progress already saved', async 
   expect(sent.rating).toBe(6);
 });
 
-it('reorders the ranking and saves once', async () => {
+it('reorders the ranking of a year and saves once; a new year starts fresh', async () => {
+  const year = new Date().getFullYear();
   api.getRanking.mockResolvedValue([
-    { _id: 'a', title: 'Alpha', rank: 1, rating: 5 }, { _id: 'b', title: 'Beta', rank: 2, rating: 9 }, { _id: 'c', title: 'Gamma', rank: null }
+    { _id: 'a', title: 'Alpha', year: year - 1, rank: 1, rating: 5 }, { _id: 'b', title: 'Beta', year: year - 1, rank: 2, rating: 9 },
+    { _id: 'c', title: 'Gamma', year: year - 1, rank: null }, { _id: 'd', title: 'Delta', year: 0, rank: 1 }
   ]);
   render(<RankingPage />);
-  await userEvent.click(await screen.findByLabelText('Move Beta up'));
+  await screen.findByText(/your ranking starts fresh/);
+  await userEvent.click(screen.getByLabelText(`Go to ${year - 1}`));
+  await userEvent.click(screen.getByLabelText('Move Beta up'));
   await userEvent.click(screen.getByText('Add'));
+  // Leaving the year right away must not lose the change
+  await userEvent.click(screen.getByLabelText('Go to No date'));
+  await screen.findByText('Delta');
+  expect(screen.queryByText('Beta')).toBeNull();
   await waitFor(() => expect(api.saveRanking).toHaveBeenCalled(), { timeout: 2000 });
   expect(api.saveRanking).toHaveBeenCalledTimes(1);
-  expect(api.saveRanking).toHaveBeenCalledWith(['b', 'a', 'c']);
+  expect(api.saveRanking).toHaveBeenCalledWith(year - 1, ['b', 'a', 'c'], expect.any(String));
 });
 
 it('filters and sorts the watchlist', async () => {

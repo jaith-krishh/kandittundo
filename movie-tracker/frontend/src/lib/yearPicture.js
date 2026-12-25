@@ -1,5 +1,8 @@
 import { languageName } from './constants';
 
+// The place in the user's own order, or the rating when they haven't placed it
+export const bestLabel = (m) => m.rank != null ? `#${m.rank}` : `★ ${m.rating}`;
+
 // Drawn at the size of a phone story
 const W = 1080;
 const H = 1920;
@@ -73,7 +76,7 @@ export async function drawYearPicture(canvas, { review, people, name, site }) {
 
   let y = 690;
   if (review.best.length) {
-    write(ctx, 'MY HIGHEST RATED', EDGE, y, { size: 28, weight: 600, color: COLORS.muted });
+    write(ctx, review.ownOrder ? `MY TOP ${review.best.length}` : 'MY HIGHEST RATED', EDGE, y, { size: 28, weight: 600, color: COLORS.muted });
     // The favourite is large, up to four more stand next to it
     const big = { w: 440, h: 660 };
     const small = { w: 220, h: 312 };
@@ -83,7 +86,7 @@ export async function drawYearPicture(canvas, { review, people, name, site }) {
       const x = i ? EDGE + big.w + 20 + ((i - 1) % 2) * (small.w + 20) : EDGE;
       const boxY = i ? top + Math.floor((i - 1) / 2) * (small.h + 36) : top;
       drawPoster(ctx, posters[i], x, boxY, box.w, box.h);
-      const label = `★ ${m.rating}`;
+      const label = bestLabel(m);
       const size = i ? 26 : 38;
       ctx.font = font(size, 700);
       const width = ctx.measureText(label).width + size;

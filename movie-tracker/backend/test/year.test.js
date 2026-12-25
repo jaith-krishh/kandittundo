@@ -17,7 +17,15 @@ test('year in review counts the user\'s own calendar year', async () => {
   assert.equal(body.best[0].title, 'New Year film');
   assert.deepEqual([body.months[0].count, body.months[4].count, body.months.length], [1, 2, 12]);
   assert.deepEqual(body.genres, [{ name: 'Drama', count: 3 }, { name: 'Crime', count: 1 }]);
+  assert.equal(body.ownOrder, false);
   assert.equal((await me.get('/movies/year/2026').expect(200)).body.total, 2);
+
+  // The user's own order goes before the ratings, and the rest is filled up with the highest rated
+  const unrated = (await me.get('/movies/ranking?tz=%2B05:30')).body.find(m => m.media_type === 'tv');
+  await me.put('/movies/ranking?tz=%2B05:30').send({ year: 2026, ids: [unrated._id] }).expect(200);
+  const own = (await me.get('/movies/year/2026?tz=%2B05:30').expect(200)).body;
+  assert.equal(own.ownOrder, true);
+  assert.deepEqual(own.best.map(m => m.rating ?? null), [null, 9, 6]);
   await me.get('/movies/year/26').expect(400);
 
   const crew = [{ id: 7, name: 'Jeethu Joseph', job: 'Director' }];

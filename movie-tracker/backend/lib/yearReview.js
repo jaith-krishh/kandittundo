@@ -1,5 +1,6 @@
 const Movie = require('../models/Movie');
 const { mapLimit } = require('./mapLimit');
+const { rankByYear } = require('./ranking');
 const { offsetMinutes } = require('./stats');
 const { getTitle } = require('./titles');
 
@@ -19,8 +20,16 @@ const countUp = (names) => {
 function watchedIn(userId, year, tz) {
   const start = (y) => new Date(Date.UTC(y, 0, 1) - offsetMinutes(tz) * 60000);
   return Movie.find({ userId, status: 'watched', date_watched: { $gte: start(year), $lt: start(year + 1) } })
-    .select('movie_id media_type title poster_url release_year genres original_language rating date_watched')
+    .select('movie_id media_type title poster_url release_year genres original_language rating date_watched rank rank_year')
     .sort({ date_watched: 1, _id: 1 }).lean();
+}
+
+// The user's own order comes first; places they haven't filled go to the highest rated of the rest
+function bestOf(titles) {
+  const ranked = titles.filter(m => m.rank != null).sort((a, b) => a.rank - b.rank);
+  const rest = titles.filter(m => m.rank == null && m.rating != null)
+    .sort((a, b) => b.rating - a.rating || b.date_watched - a.date_watched);
+  return { ownOrder: ranked.length > 0, best: [...ranked, ...rest].slice(0, TOP) };
 }
 
 async function getYearReview(userId, year, tz) {
@@ -36,7 +45,7 @@ async function getYearReview(userId, year, tz) {
     shows: titles.length - films,
     lastYear: before.length,
     avgRating: rated.length ? (rated.reduce((sum, m) => sum + m.rating, 0) / rated.length).toFixed(1) : null,
-    best: [...rated].sort((a, b) => b.rating - a.rating || b.date_watched - a.date_watched).slice(0, TOP),
+    ...bestOf(rankByYear(titles, tz)),
     months,
     genres: countUp(titles.flatMap(m => m.genres)).slice(0, TOP),
     languages: countUp(titles.map(m => m.original_language)).slice(0, TOP)

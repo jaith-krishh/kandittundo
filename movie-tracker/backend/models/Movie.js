@@ -15,7 +15,8 @@ const MovieSchema = new mongoose.Schema({
   rewatch_value: { type: String, enum: ['Yes', 'Maybe', 'No', null], default: null },
   date_added: { type: Date, default: Date.now },
   date_watched: { type: Date, default: null },
-  rank: { type: Number, default: null }, // position in the user's own ranking, 1 = best
+  rank: { type: Number, default: null }, // position in the user's own ranking of a year, 1 = best
+  rank_year: { type: Number, default: null }, // that year; 0 = titles without a date (see lib/ranking.js)
   trailer_key: { type: String, default: null },
   overview: { type: String, default: '', maxlength: 5000 },
   tmdb_rating: { type: Number, default: null },

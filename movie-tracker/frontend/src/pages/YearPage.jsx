@@ -9,6 +9,7 @@ import { languageName } from '../lib/constants';
 import { longMonth, shortMonth, utcOffset } from '../lib/dates';
 import { useNav } from '../lib/nav';
 import { useData } from '../lib/useData';
+import { bestLabel } from '../lib/yearPicture';
 
 const titleCount = (n) => `${n} ${n === 1 ? 'title' : 'titles'}`;
 
@@ -79,11 +80,11 @@ export default function YearPage({ id }) {
 
       <div className="chart-grid">
         {review.best.length > 0 && (
-          <Panel wide title="Your Highest Rated">
+          <Panel wide title={review.ownOrder ? `Your Top ${review.best.length}` : 'Your Highest Rated'}>
             <div className="year-best">
               {review.best.map(m => (
                 <div key={m._id} style={{ minWidth: 0 }}>
-                  <TitleFace movie={m}><span className="card-tag card-score" title="Your rating">★ {m.rating}</span></TitleFace>
+                  <TitleFace movie={m}><span className="card-tag card-score">{bestLabel(m)}</span></TitleFace>
                 </div>
               ))}
             </div>

@@ -3,6 +3,7 @@ const Movie = require('../models/Movie');
 const requireAuth = require('../middleware/auth');
 const { str, int, escapeRegex, sendError } = require('../lib/http');
 const { getStats } = require('../lib/stats');
+const { rankByYear, saveRanking } = require('../lib/ranking');
 const { getYearReview, getYearPeople } = require('../lib/yearReview');
 const { perUser } = require('../lib/limits');
 const router = express.Router();
@@ -93,38 +94,28 @@ router.get('/index', async (req, res) => {
   }
 });
 
-// Every watched title, trimmed to what the ranking page shows
+// Every watched title, trimmed to what the ranking page shows, with its year and place in that year's ranking
 router.get('/ranking', async (req, res) => {
   try {
     const movies = await Movie.find({ userId: req.user._id, status: 'watched' },
-      'movie_id media_type title poster_url release_year rating rank')
+      'movie_id media_type title poster_url release_year rating rank rank_year date_watched')
       .sort({ rating: -1, date_watched: -1, _id: -1 }).lean();
-    res.json(movies);
+    res.json(rankByYear(movies, timeZone(req)));
   } catch (err) {
     sendError(res, err, 'get ranking');
   }
 });
 
-// Save the user's own order. Body: { ids: [...] }, best first. Watched titles left out become unranked.
+// Save the user's own order of one year. Body: { year, ids: [...] }, best first; year 0 = titles without a date
 router.put('/ranking', async (req, res) => {
   try {
-    const { ids } = req.body;
-    if (!Array.isArray(ids) || ids.length > MAX_RANKED
+    const { year, ids } = req.body;
+    if (!Number.isInteger(year) || !Array.isArray(ids) || ids.length > MAX_RANKED
       || !ids.every(id => typeof id === 'string' && /^[0-9a-f]{24}$/.test(id))
       || new Set(ids).size !== ids.length) {
-      return res.status(400).json({ error: 'Invalid ranking' });
+      return res.status(400).json({ error: 'Could not save your order. Please refresh the page.' });
     }
-    const watched = await Movie.find({ userId: req.user._id, status: 'watched' }, 'rank').lean();
-    const current = new Map(watched.map(m => [String(m._id), m.rank ?? null]));
-    // Ignore titles that were deleted in another tab (or never belonged to this user)
-    const ranks = new Map(ids.filter(id => current.has(id)).map((id, i) => [id, i + 1]));
-    const changed = [...current].filter(([id, rank]) => rank !== (ranks.get(id) ?? null));
-    if (changed.length) {
-      await Movie.bulkWrite(changed.map(([id]) => ({
-        updateOne: { filter: { _id: id, userId: req.user._id }, update: { $set: { rank: ranks.get(id) ?? null } } }
-      })));
-    }
-    res.json({ ranked: ranks.size });
+    res.json({ ranked: await saveRanking(req.user._id, year, ids, timeZone(req)) });
   } catch (err) {
     sendError(res, err, 'save ranking');
   }
@@ -216,11 +207,7 @@ router.put('/:id', async (req, res) => {
 // Delete movie
 router.delete('/:id', async (req, res) => {
   try {
-    const movie = await Movie.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
-    // Close the gap it leaves in the user's ranking
-    if (movie?.rank != null) {
-      await Movie.updateMany({ userId: req.user._id, rank: { $gt: movie.rank } }, { $inc: { rank: -1 } });
-    }
+    await Movie.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
     res.json({ message: 'Deleted' });
   } catch (err) {
     sendError(res, err, 'delete movie');

@@ -57,7 +57,7 @@ test('one user can never see, change, delete or rank another user\'s titles', as
   assert.equal((await bob.get('/movies')).body.total, 0);
   await bob.put(`/movies/${m._id}`).send({ rating: 1 }).expect(404);
   await bob.del(`/movies/${m._id}`);
-  await bob.put('/movies/ranking').send({ ids: [m._id] }).expect(200, { ranked: 0 });
+  await bob.put('/movies/ranking').send({ year: 0, ids: [m._id] }).expect(200, { ranked: 0 });
   const kept = await Movie.findById(m._id);
   assert.equal(kept.rating, 5);
   assert.equal(kept.rank, null);
@@ -98,21 +98,33 @@ test('a watched season without a rating is kept', async () => {
   assert.deepEqual(m.season_ratings.map(s => [s.season, s.rating]), [[1, null], [2, 8]]);
 });
 
-test('saves the user\'s own ranking, and deleting a title closes the gap', async () => {
+test('every year has its own ranking', async () => {
   const me = await login();
-  const [a, b, c] = await add(me, { title: 'A' }, { title: 'B' }, { title: 'C' });
-  const ranks = async () => Object.fromEntries((await me.get('/movies/ranking')).body.map(m => [m.title, m.rank]));
+  const on = (date_watched, title) => ({ title, date_watched });
+  const [a, b, c, d, e] = await add(me, on('2026-03-01T10:00:00Z', 'A'), on('2025-12-31T20:00:00Z', 'B'), // 2026 in India
+    on('2025-05-01T10:00:00Z', 'C'), on('2025-06-01T10:00:00Z', 'D'), on(null, 'E'));
+  const URL = '/movies/ranking?tz=%2B05:30';
+  const ranks = async () => Object.fromEntries((await me.get(URL)).body.map(m => [m.title, m.rank && `${m.year}#${m.rank}`]));
+  const save = (year, ...ids) => me.put(URL).send({ year, ids: ids.map(m => m._id) });
 
-  await me.put('/movies/ranking').send({ ids: [c._id, a._id, b._id] }).expect(200, { ranked: 3 });
-  assert.deepEqual(await ranks(), { A: 2, B: 3, C: 1 });
-  await me.del(`/movies/${c._id}`).expect(200);
-  assert.deepEqual(await ranks(), { A: 1, B: 2 });
-  await me.put('/movies/ranking').send({ ids: [b._id] }).expect(200);
-  assert.deepEqual(await ranks(), { A: null, B: 1 });
+  // An order from before there were years is split up, and kept
+  for (const [m, rank] of [[d, 1], [b, 2], [e, 3], [c, 4], [a, 5]]) await Movie.updateOne({ _id: m._id }, { $set: { rank }, $unset: { rank_year: 1 } });
+  assert.deepEqual(await ranks(), { A: '2026#2', B: '2026#1', C: '2025#2', D: '2025#1', E: '0#1' });
 
-  await me.put('/movies/ranking').send({ ids: [a._id, a._id] }).expect(400);
-  await me.put('/movies/ranking').send({ ids: ['x'] }).expect(400);
-  await me.put('/movies/ranking').send({}).expect(400);
+  await save(2026, a, b, c).expect(200, { ranked: 2 }); // C is from another year
+  assert.deepEqual(await ranks(), { A: '2026#1', B: '2026#2', C: '2025#2', D: '2025#1', E: '0#1' });
+  await save(2025, c).expect(200, { ranked: 1 });
+  assert.deepEqual(await ranks(), { A: '2026#1', B: '2026#2', C: '2025#1', D: null, E: '0#1' });
+
+  // On another date it starts unranked, and a deleted title leaves no gap
+  await me.put(`/movies/${c._id}`).send({ date_watched: '2026-07-01T10:00:00Z' }).expect(200);
+  await me.del(`/movies/${a._id}`).expect(200);
+  assert.deepEqual(await ranks(), { B: '2026#1', C: null, D: null, E: '0#1' });
+
+  await save(2026, b, b).expect(400);
+  await me.put(URL).send({ year: 2026, ids: ['x'] }).expect(400);
+  await me.put(URL).send({ ids: [b._id] }).expect(400);
+  await me.put(URL).send({}).expect(400);
 });
 
 test('bulk add counts added, duplicate and failed titles', async () => {
