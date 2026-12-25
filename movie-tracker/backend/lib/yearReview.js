@@ -1,13 +1,15 @@
 const Movie = require('../models/Movie');
 const { mapLimit } = require('./mapLimit');
 const { rankByYear } = require('./ranking');
-const { offsetMinutes } = require('./stats');
+const { monthKey, offsetMinutes } = require('./stats');
 const { getTitle } = require('./titles');
 
 const TOP = 5;
 const BEST = 10;
 const MAX_LOOKUPS = 1000; // stays below the size of the title cache
 const PARALLEL = 10;
+// Months that say nothing about the year, because many older films were added at once
+const SKIPPED_MONTHS = ['2026-03'];
 
 // Most frequent first, A-Z when equal
 const countUp = (names) => {
@@ -53,27 +55,30 @@ async function getYearReview(userId, year, tz) {
   };
 }
 
-// Needs a TMDB request per title the first time, so it is loaded separately
+// Needs a TMDB request per film the first time, so it is loaded separately.
+// Films only: nobody knows how many episodes of a show were watched.
 async function getYearPeople(userId, year, tz) {
-  const titles = (await watchedIn(userId, year, tz)).slice(-MAX_LOOKUPS);
-  const details = await mapLimit(titles, PARALLEL, m => getTitle(m.media_type, m.movie_id));
-  const people = (field, type) => {
+  const films = rankByYear(await watchedIn(userId, year, tz), tz).filter(m => m.media_type === 'movie').slice(-MAX_LOOKUPS);
+  const details = await mapLimit(films, PARALLEL, m => getTitle('movie', m.movie_id));
+  const minutes = details.reduce((sum, d) => sum + (d?.runtime || 0), 0);
+
+  // Directors and actors come from the new films of the year, the user's favourites first
+  const newFilms = films.map((m, i) => ({ ...m, details: details[i] }))
+    .filter(m => m.release_year === String(year) && !SKIPPED_MONTHS.includes(monthKey(m.date_watched, tz)))
+    .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || (b.rating ?? -1) - (a.rating ?? -1));
+  const people = (field) => {
     const found = new Map();
-    details.forEach((d, i) => {
-      if (type && titles[i].media_type !== type) return;
+    for (const { details: d } of newFilms) {
       for (const p of d?.[field] || []) {
         const seen = found.get(p.person_id) || { ...p, count: 0 };
         seen.count++;
         found.set(p.person_id, seen);
       }
-    });
-    // Seeing someone once says nothing
-    return [...found.values()].filter(p => p.count > 1)
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, TOP);
+    }
+    // With as many films, whoever made the user's higher placed film stays first
+    return [...found.values()].sort((a, b) => b.count - a.count).slice(0, TOP);
   };
-  // Films only: nobody knows how many episodes of a show were watched
-  const minutes = details.reduce((sum, d, i) => sum + (titles[i].media_type === 'movie' && d?.runtime || 0), 0);
-  return { hours: Math.round(minutes / 60), directors: people('directors', 'movie'), actors: people('cast') };
+  return { hours: Math.round(minutes / 60), directors: people('directors'), actors: people('cast') };
 }
 
 module.exports = { getYearReview, getYearPeople };

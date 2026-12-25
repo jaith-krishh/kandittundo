@@ -20,7 +20,7 @@ function People({ people }) {
       {people.map(p => (
         <li key={p.person_id}>
           <button type="button" className="link-button" onClick={() => openPerson(p.person_id)}>{p.name}</button>
-          <span className="muted">{titleCount(p.count)}</span>
+          <span className="muted">{p.count} {p.count === 1 ? 'film' : 'films'}</span>
         </li>
       ))}
     </ul>
@@ -93,8 +93,8 @@ export default function YearPage({ id }) {
         <Panel wide title="Month by Month"><ColumnChart data={review.months} label={shortMonth} fullLabel={longMonth} /></Panel>
         {review.genres.length > 0 && <Panel title="Top Genres"><RowChart data={review.genres} /></Panel>}
         {review.languages.length > 0 && <Panel title="Top Languages"><RowChart data={review.languages} label={languageName} /></Panel>}
-        {people?.directors.length > 0 && <Panel title="Directors You Kept Coming Back To"><People people={people.directors} /></Panel>}
-        {people?.actors.length > 0 && <Panel title="Faces You Saw Most"><People people={people.actors} /></Panel>}
+        {people?.directors.length > 0 && <Panel title={`Top Directors of ${year} Films`}><People people={people.directors} /></Panel>}
+        {people?.actors.length > 0 && <Panel title={`Top Actors of ${year} Films`}><People people={people.actors} /></Panel>}
       </div>
 
       {picture && <YearPicture review={review} people={people} onClose={() => setPicture(false)} />}

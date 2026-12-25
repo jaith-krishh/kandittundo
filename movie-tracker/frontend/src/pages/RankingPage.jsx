@@ -22,7 +22,9 @@ function useSaveOrder(onError) {
     if (!change) return;
     try {
       await saveRanking(change.year, change.ids, utcOffset());
-      forgetData(`year:${change.year}`); // the Year in Review shows this order
+      // The Year in Review follows this order
+      forgetData(`year:${change.year}`);
+      forgetData(`year-people:${change.year}`);
     } catch (err) {
       onError(errorMessage(err, 'Could not save your order. Please try again.'));
     }

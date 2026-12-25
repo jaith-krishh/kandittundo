@@ -80,4 +80,4 @@ async function getStats(userId, tz) {
   };
 }
 
-module.exports = { getStats, fillMonths, offsetMinutes };
+module.exports = { getStats, fillMonths, monthKey, offsetMinutes };

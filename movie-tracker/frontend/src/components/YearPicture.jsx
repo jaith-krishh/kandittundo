@@ -57,15 +57,9 @@ export default function YearPicture({ review, people, onClose }) {
           {!canShare && <button type="button" className="btn btn-ghost" onClick={copyLink}>Copy link</button>}
           <button type="button" className="btn btn-ghost" onClick={onClose}>Close</button>
         </div>
-        <div className="share-steps">
-          <strong>Make your story open the website</strong>
-          <ol>
-            <li>{canShare ? 'Tap "Share to story", then pick Instagram and Story.' : 'Save the picture and add it to your Instagram story on your phone.'}</li>
-            <li>Tap the sticker button and choose <strong>Link</strong>.</li>
-            <li>{canShare ? 'Paste the link (it is copied for you) and tap Done.' : 'Enter the website link and tap Done.'}</li>
-          </ol>
-          <p role="status">{copied === true ? `Link copied: ${SITE}` : copied === false ? `Could not copy. The link is ${SITE}` : ''}</p>
-        </div>
+        <p role="status" className="muted" style={{ fontSize: 13, marginTop: copied == null ? 0 : 12 }}>
+          {copied === true ? 'Link copied' : copied === false ? `Could not copy. The link is ${SITE}` : ''}
+        </p>
       </div>
     </Overlay>
   );

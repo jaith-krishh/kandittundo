@@ -28,11 +28,29 @@ test('year in review counts the user\'s own calendar year', async () => {
   assert.deepEqual(own.best.map(m => m.rating ?? null), [null, 9, 6]);
   await me.get('/movies/year/26').expect(400);
 
-  const crew = [{ id: 7, name: 'Jeethu Joseph', job: 'Director' }];
-  ctx.tmdb = (path) => path.startsWith('/tv') ? { created_by: [{ id: 7, name: 'Jeethu Joseph' }], runtime: null, credits: { cast: [{ id: 9, name: 'Mohanlal' }] } }
-    : { runtime: 150, credits: { crew, cast: [{ id: 9, name: 'Mohanlal' }, { id: Math.random(), name: 'Once' }] } };
-  const people = (await me.get('/movies/year/2026/people?tz=%2B05:30').expect(200)).body;
-  assert.equal(people.hours, 5);
-  assert.deepEqual(people.directors.map(p => [p.name, p.count]), [['Jeethu Joseph', 2]]);
-  assert.deepEqual(people.actors.map(p => [p.name, p.count]), [['Mohanlal', 3]]);
+});
+
+test('top directors and actors come from new films of the year, without the month many old films were added in', async () => {
+  const me = await login();
+  const films = {};
+  const add = async (title, date_watched, release_year, people, fields) => {
+    const { body } = await me.post('/movies').send(movie({ title, date_watched, release_year, ...fields })).expect(201);
+    films[body.movie_id] = people;
+    return body;
+  };
+  await add('Old film', '2026-05-01T10:00:00Z', '2010', ['Old Director', 'Old Actor']);
+  await add('Added in March', '2026-03-05T10:00:00Z', '2026', ['March Director', 'March Actor']);
+  await add('Show', '2026-06-01T10:00:00Z', '2026', ['Creator', 'Show Actor'], { media_type: 'tv' });
+  await add('High rating', '2026-06-01T10:00:00Z', '2026', ['Rated Director', 'Lead'], { rating: 9 });
+  const favourite = await add('Favourite', '2026-07-01T10:00:00Z', '2026', ['Favourite Director', 'Lead'], { rating: 7 });
+  await me.put('/movies/ranking').send({ year: 2026, ids: [favourite._id] }).expect(200);
+  const id = (name) => [...name].reduce((n, c) => n * 7 + c.charCodeAt(0), 0) % 1e6;
+  ctx.tmdb = (path) => {
+    const [director, actor] = films[path.split('/')[2]];
+    return { runtime: 120, credits: { crew: [{ id: id(director), name: director, job: 'Director' }], cast: [{ id: id(actor), name: actor }] } };
+  };
+  const { body } = await me.get('/movies/year/2026/people').expect(200);
+  assert.deepEqual(body.directors.map(p => [p.name, p.count]), [['Favourite Director', 1], ['Rated Director', 1]]);
+  assert.deepEqual(body.actors.map(p => [p.name, p.count]), [['Lead', 2]]);
+  assert.equal(body.hours, 8); // all four films
 });
