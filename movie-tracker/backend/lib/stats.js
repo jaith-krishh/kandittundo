@@ -12,12 +12,14 @@ const topOf = (field) => [
 ];
 const named = (rows) => rows.map(r => ({ name: r._id, count: r.count }));
 
-// "2026-12" for a date, as seen at a UTC offset such as "+05:30"
-function monthKey(date, tz) {
+// "+05:30" → 330
+function offsetMinutes(tz) {
   const [h, m] = tz.slice(1).split(':').map(Number);
-  const minutes = (h * 60 + m) * (tz[0] === '-' ? -1 : 1);
-  return new Date(date.getTime() + minutes * 60000).toISOString().slice(0, 7);
+  return (h * 60 + m) * (tz[0] === '-' ? -1 : 1);
 }
+
+// "2026-12" for a date, as seen at a UTC offset such as "+05:30"
+const monthKey = (date, tz) => new Date(date.getTime() + offsetMinutes(tz) * 60000).toISOString().slice(0, 7);
 
 // The last 12 months, oldest first, with zeros for months nothing was watched
 function fillMonths(rows, tz, now = new Date()) {
@@ -78,4 +80,4 @@ async function getStats(userId, tz) {
   };
 }
 
-module.exports = { getStats, fillMonths };
+module.exports = { getStats, fillMonths, offsetMinutes };

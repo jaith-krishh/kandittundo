@@ -5,6 +5,7 @@ import { useDetails } from '../lib/useDetails';
 import { useEscape } from '../lib/useEscape';
 import { useExtras } from '../lib/useExtras';
 import { errorMessage } from '../api';
+import AddToList from './AddToList';
 import Credits from './Credits';
 import { TrailerLink, WhereToWatch } from './Extras';
 import Poster from './Poster';
@@ -96,7 +97,10 @@ export default function SearchPreviewModal({ movie, onClose, onAdded }) {
                 <button onClick={() => setRating(true)} disabled={saving || alreadyWatched} className="btn btn-primary btn-wide">
                   {alreadyWatched ? 'Watched' : 'Mark as Watched'}
                 </button>
-                {trailer && <div><TrailerLink trailer={trailer} /></div>}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <TrailerLink trailer={trailer} />
+                  <AddToList movie={movie} />
+                </div>
               </div>
             ) : (
               <div className="form-stack">

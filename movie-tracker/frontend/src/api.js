@@ -47,6 +47,18 @@ export const deleteMovie = (id) => data(API.delete(`/movies/${id}`));
 export const getRanking = () => data(API.get('/movies/ranking'));
 export const saveRanking = (ids) => data(API.put('/movies/ranking', { ids }));
 export const getStats = (tz) => data(API.get('/movies/stats/summary', { params: { tz } }));
+export const getYearReview = (year, tz) => data(API.get(`/movies/year/${year}`, { params: { tz } }));
+export const getYearPeople = (year, tz) => data(API.get(`/movies/year/${year}/people`, { params: { tz }, timeout: 60000 }));
+
+export const getLists = () => data(API.get('/lists'));
+export const getList = (id) => data(API.get(`/lists/${id}`));
+export const createList = (body) => data(API.post('/lists', body));
+export const updateList = (id, body) => data(API.put(`/lists/${id}`, body));
+export const deleteList = (id) => data(API.delete(`/lists/${id}`));
+export const addToList = (id, movie) => data(API.post(`/lists/${id}/items`, movie));
+export const removeFromList = (id, { media_type, movie_id }) => data(API.delete(`/lists/${id}/items/${media_type}/${movie_id}`));
+export const getPublicList = (shareId) => data(API.get(`/public/list/${encodeURIComponent(shareId)}`));
+
 export const lookupImport = (items) => data(API.post('/import/lookup', { items }, { timeout: 60000 }));
 // "Not interested", and taking it back
 export const hideTitle = ({ media_type, movie_id }) => data(API.post('/home/hidden', { media_type, movie_id }));

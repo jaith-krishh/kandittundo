@@ -11,6 +11,9 @@ export function clearData() {
   store.clear();
 }
 
+// For something that no longer exists
+export const forgetData = (key) => store.delete(key);
+
 // Loads something and remembers it, so going back to a page shows it at once.
 // A new `version` loads it again, with the old data on screen until the answer is there.
 export function useData(key, load, version = 0) {

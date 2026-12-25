@@ -6,6 +6,7 @@ import { useDetails } from '../lib/useDetails';
 import { useEscape } from '../lib/useEscape';
 import { useExtras } from '../lib/useExtras';
 import { errorMessage } from '../api';
+import AddToList from './AddToList';
 import Credits from './Credits';
 import { TrailerLink, WhereToWatch } from './Extras';
 import Poster from './Poster';
@@ -87,6 +88,7 @@ export default function MovieModal({ movie, initialView = 'info', onClose }) {
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
       {primary}
       <TrailerLink trailer={trailer} />
+      <AddToList movie={movie} />
       <button onClick={handleDelete} className="btn btn-ghost btn-sm" style={{ color: 'var(--accent)' }}>Remove</button>
     </div>
   );

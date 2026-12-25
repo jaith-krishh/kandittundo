@@ -6,6 +6,9 @@ import HomePage from './pages/HomePage';
 import PersonPage from './pages/PersonPage';
 import WatchlistPage from './pages/WatchlistPage';
 import WatchedPage from './pages/WatchedPage';
+import ListsPage from './pages/ListsPage';
+import ListPage from './pages/ListPage';
+import YearPage from './pages/YearPage';
 import RankingPage from './pages/RankingPage';
 import DashboardPage from './pages/DashboardPage';
 import TimelinePage from './pages/TimelinePage';
@@ -16,12 +19,14 @@ import ProfileSetupPage from './pages/ProfileSetupPage';
 import LoadingScreen from './components/LoadingScreen';
 import DotsBackground from './components/DotsBackground';
 import PublicProfilePage from './pages/PublicProfilePage';
+import PublicListPage from './pages/PublicListPage';
 import { NavContext } from './lib/nav';
 
 const PAGES = {
   home: HomePage,
   watchlist: WatchlistPage,
   watched: WatchedPage,
+  lists: ListsPage,
   ranking: RankingPage,
   dashboard: DashboardPage,
   timeline: TimelinePage,
@@ -29,11 +34,26 @@ const PAGES = {
   random: RandomPage
 };
 
+// Pages about one thing: /person/123, /lists/<id>, /year/2026
+const DETAIL_PAGES = [
+  [/^person\/(\d+)$/, PersonPage],
+  [/^lists\/([0-9a-f]{24})$/, ListPage],
+  [/^year\/((?:19|20)\d\d)$/, YearPage]
+];
+
+function findPage(name) {
+  if (Object.hasOwn(PAGES, name)) return { Page: PAGES[name] };
+  for (const [pattern, Page] of DETAIL_PAGES) {
+    const match = name.match(pattern);
+    if (match) return { Page, id: match[1] };
+  }
+  return null;
+}
+
 // Each page lives at its own path (/watched, /ranking, ...) so refresh and the back button work
-// and a director or actor at /person/123
 const pageFromPath = () => {
   const name = window.location.pathname.slice(1);
-  return Object.hasOwn(PAGES, name) || /^person\/\d+$/.test(name) ? name : 'home';
+  return findPage(name) ? name : 'home';
 };
 
 function AppInner() {
@@ -62,12 +82,12 @@ function AppInner() {
   const nav = useMemo(() => ({ openPage: setPage, openPerson: (id) => setPage(`person/${id}`) }), [setPage]);
 
   const path = window.location.pathname;
-  if (path.startsWith('/u/')) {
-    const username = path.split('/')[2] || '';
+  if (/^\/(u|list)\//.test(path)) {
+    const [, kind, name] = path.split('/');
     return (
       <>
         <DotsBackground />
-        <PublicProfilePage username={username} />
+        {kind === 'u' ? <PublicProfilePage username={name} /> : <PublicListPage shareId={name} />}
       </>
     );
   }
@@ -78,7 +98,7 @@ function AppInner() {
 
   if (!user.profileComplete) return <ProfileSetupPage />;
 
-  const Page = PAGES[page];
+  const { Page, id } = findPage(page);
 
   return (
     <NavContext.Provider value={nav}>
@@ -86,8 +106,8 @@ function AppInner() {
       <DotsBackground />
       <Navbar page={page} setPage={setPage} />
       <main style={{ maxWidth: 1200, margin: '0 auto', padding: '24px 16px' }}>
-        {/* The key gives every person a fresh page, also when going from one to another */}
-        {Page ? <Page /> : <PersonPage key={page} personId={page.split('/')[1]} />}
+        {/* The key gives every person, list and year a fresh page, also when going from one to another */}
+        <Page key={page} id={id} />
       </main>
     </MovieProvider>
     </NavContext.Provider>

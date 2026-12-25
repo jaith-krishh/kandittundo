@@ -1,35 +1,21 @@
 import { useEffect, useState } from 'react';
 import { getStats } from '../api';
 import { languageName } from '../lib/constants';
-import { formatDate, utcOffset } from '../lib/dates';
+import { formatDate, longMonth, shortMonth, utcOffset } from '../lib/dates';
 import { ColumnChart, RowChart } from '../components/BarChart';
+import Panel, { Tiles } from '../components/Panel';
 import Poster from '../components/Poster';
 import ToggleGroup from '../components/ToggleGroup';
+import { useNav } from '../lib/nav';
 
-// "2026-12" → "Dec" or "December 2026"
-const month = (key, options) => {
-  const [y, m] = key.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString('en-US', options);
-};
-const shortMonth = (key) => month(key, { month: 'short' });
-const longMonth = (key) => month(key, { month: 'long', year: 'numeric' });
-
-function Panel({ title, action, wide, children }) {
-  return (
-    <section className="panel" style={{ padding: 20, ...(wide && { gridColumn: '1 / -1' }) }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
-        <h2 style={{ fontSize: 16, fontWeight: 600 }}>{title}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
+// In January there is little to look back on yet, so offer the year before
+const reviewYear = () => new Date().getFullYear() - (new Date().getMonth() === 0 ? 1 : 0);
 
 export default function DashboardPage() {
   const [stats, setStats] = useState(null);
   const [failed, setFailed] = useState(false);
   const [period, setPeriod] = useState('months');
+  const { openPage } = useNav();
 
   useEffect(() => { getStats(utcOffset()).then(setStats).catch(() => setFailed(true)); }, []);
 
@@ -46,16 +32,12 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <h1 className="page-title" style={{ marginBottom: 24 }}>Dashboard</h1>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 16, marginBottom: 16 }}>
-        {tiles.map(([label, value]) => (
-          <div key={label} className="panel" style={{ padding: '20px 12px', textAlign: 'center' }}>
-            <div className="ellipsis" style={{ fontSize: 28, fontWeight: 700 }}>{value}</div>
-            <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>{label}</div>
-          </div>
-        ))}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 24 }}>
+        <h1 className="page-title">Dashboard</h1>
+        <button type="button" className="btn btn-primary" onClick={() => openPage(`year/${reviewYear()}`)}>Your {reviewYear()} in Review</button>
       </div>
+
+      <Tiles tiles={tiles} />
 
       {stats.total === 0 ? <div className="empty-state">Mark something as watched to see your stats.</div> : (
         <div className="chart-grid">

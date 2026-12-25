@@ -1,0 +1,116 @@
+import { languageName } from './constants';
+
+// Drawn at the size of a phone story
+const W = 1080;
+const H = 1920;
+const EDGE = 80;
+const COLORS = { bg: '#0f0f0f', panel: '#1a1a1a', text: '#e8e8e8', muted: '#999', accent: '#e50914', gold: '#f5c518' };
+
+const font = (size, weight = 400) => `${weight} ${size}px Inter, sans-serif`;
+
+// A poster that can't be loaded becomes an empty box
+const loadPoster = (url) => new Promise(resolve => {
+  if (!url) return resolve(null);
+  const img = new Image();
+  img.crossOrigin = 'anonymous'; // without this the browser refuses to export the picture
+  img.onload = () => resolve(img);
+  img.onerror = () => resolve(null);
+  img.src = url;
+});
+
+function write(ctx, text, x, y, { size, weight, color = COLORS.text, align = 'left', max = W - 2 * EDGE }) {
+  ctx.font = font(size, weight);
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  let line = String(text);
+  while (line.length > 1 && ctx.measureText(line).width > max) line = `${line.replace(/…$/, '').slice(0, -1).trimEnd()}…`;
+  ctx.fillText(line, x, y);
+  return ctx.measureText(line).width;
+}
+
+function drawPoster(ctx, img, x, y, w, h) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 14);
+  ctx.clip();
+  ctx.fillStyle = COLORS.panel;
+  ctx.fillRect(x, y, w, h);
+  if (img) {
+    const scale = Math.max(w / img.width, h / img.height);
+    ctx.drawImage(img, x + (w - img.width * scale) / 2, y + (h - img.height * scale) / 2, img.width * scale, img.height * scale);
+  }
+  ctx.restore();
+}
+
+export async function drawYearPicture(canvas, { review, people, name, site }) {
+  const [posters] = await Promise.all([
+    Promise.all(review.best.map(m => loadPoster(m.poster_url))),
+    // The page may not have used every weight yet
+    ...[400, 600, 700].map(weight => document.fonts?.load(font(40, weight)).catch(() => {}))
+  ]);
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = COLORS.bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = COLORS.accent;
+  ctx.fillRect(0, 0, W, 12);
+
+  const logo = write(ctx, 'kandittundo', EDGE, 140, { size: 44, weight: 700 });
+  write(ctx, '?', EDGE + logo, 140, { size: 44, weight: 700, color: COLORS.accent });
+  write(ctx, `${name}'s ${review.year}`, EDGE, 250, { size: 60, weight: 700 });
+
+  const total = write(ctx, review.total, EDGE - 10, 500, { size: 240, weight: 700, color: COLORS.accent });
+  write(ctx, review.total === 1 ? 'title' : 'titles', EDGE + total + 20, 440, { size: 56, weight: 600, max: 400 });
+  write(ctx, 'watched', EDGE + total + 20, 500, { size: 56, weight: 600, max: 400 });
+  write(ctx, [
+    review.films && `${review.films} ${review.films === 1 ? 'film' : 'films'}`,
+    review.shows && `${review.shows} ${review.shows === 1 ? 'show' : 'shows'}`,
+    people?.hours && `${people.hours} hours of films`
+  ].filter(Boolean).join('  ·  '), EDGE, 580, { size: 36, color: COLORS.muted });
+
+  let y = 690;
+  if (review.best.length) {
+    write(ctx, 'MY HIGHEST RATED', EDGE, y, { size: 28, weight: 600, color: COLORS.muted });
+    // The favourite is large, up to four more stand next to it
+    const big = { w: 440, h: 660 };
+    const small = { w: 220, h: 312 };
+    const top = y + 36;
+    review.best.forEach((m, i) => {
+      const box = i ? small : big;
+      const x = i ? EDGE + big.w + 20 + ((i - 1) % 2) * (small.w + 20) : EDGE;
+      const boxY = i ? top + Math.floor((i - 1) / 2) * (small.h + 36) : top;
+      drawPoster(ctx, posters[i], x, boxY, box.w, box.h);
+      const label = `★ ${m.rating}`;
+      const size = i ? 26 : 38;
+      ctx.font = font(size, 700);
+      const width = ctx.measureText(label).width + size;
+      ctx.fillStyle = 'rgba(0,0,0,0.8)';
+      ctx.beginPath();
+      ctx.roundRect(x + box.w - width - 12, boxY + 12, width, size * 1.6, 8);
+      ctx.fill();
+      write(ctx, label, x + box.w - 12 - width / 2, boxY + 12 + size * 1.15, { size, weight: 700, color: COLORS.gold, align: 'center' });
+    });
+    y = top + big.h + 60;
+    write(ctx, review.best[0].title, EDGE, y, { size: 42, weight: 700 });
+    y += 90;
+  }
+
+  const facts = [
+    ['Top genre', review.genres[0]?.name],
+    ['Top language', review.languages[0] && languageName(review.languages[0].name)],
+    ['Top director', people?.directors[0]?.name],
+    ['Top actor', people?.actors[0]?.name]
+  ].filter(([, value]) => value);
+  const column = (W - 2 * EDGE) / 2;
+  facts.forEach(([label, value], i) => {
+    const x = EDGE + (i % 2) * column;
+    const lineY = y + Math.floor(i / 2) * 120;
+    write(ctx, label, x, lineY, { size: 28, color: COLORS.muted, max: column - 30 });
+    write(ctx, value, x, lineY + 48, { size: 40, weight: 700, max: column - 30 });
+  });
+
+  write(ctx, site, W / 2, H - 60, { size: 30, color: COLORS.muted, align: 'center' });
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not make the picture')), 'image/png'));
+}

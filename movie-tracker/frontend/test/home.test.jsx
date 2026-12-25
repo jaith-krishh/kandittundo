@@ -161,7 +161,7 @@ describe('person page', () => {
   it('starts with what the person is known for and switches between jobs', async () => {
     api.getPerson.mockResolvedValue({ person_id: 7, name: 'Basil Joseph', photo: null, department: 'Directing', biography: '',
       directed, acted: [film(9, 'Acted Film', '2022-01-01', 7, 50, { role: 'Rajesh' })] });
-    show(<PersonPage personId="7" />);
+    show(<PersonPage id="7" />);
     await screen.findByText('Old Gem');
     await userEvent.selectOptions(screen.getByLabelText('Sort by'), 'rating');
     expect(document.querySelector('.title-card-name').textContent).toBe('Old Gem');

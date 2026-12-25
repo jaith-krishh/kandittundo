@@ -143,7 +143,8 @@ const CATEGORIES = [
 ];
 
 // withPeople adds a choice between films, directors and actors
-export default function SearchBar({ withPeople = false, onAdded }) {
+// onPick(movie) receives the chosen title instead of opening its film card
+export default function SearchBar({ withPeople = false, onAdded, onPick, placeholder }) {
   const [category, setCategory] = useState('title');
   const { openPerson } = useNav();
   const [query, setQuery] = useState('');
@@ -194,13 +195,14 @@ export default function SearchBar({ withPeople = false, onAdded }) {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const handleSelect = (movie) => { setOpen(false); setPreview(movie); };
-
-  const handleAdded = () => {
-    setQuery('');
-    setResults([]);
-    onAdded?.();
+  const clear = () => { setQuery(''); setResults([]); };
+  const handleSelect = (movie) => {
+    setOpen(false);
+    if (!onPick) return setPreview(movie);
+    clear();
+    onPick(movie);
   };
+  const handleAdded = () => { clear(); onAdded?.(); };
 
   const titleCounts = results.reduce((acc, m) => {
     acc[m.title] = (acc[m.title] || 0) + 1;
@@ -228,7 +230,7 @@ export default function SearchBar({ withPeople = false, onAdded }) {
               onChange={e => setQuery(e.target.value)}
               onFocus={e => { e.target.style.borderColor = 'var(--accent)'; e.target.style.boxShadow = '0 0 0 3px rgba(229,9,20,0.15)'; results.length && setOpen(true); }}
               onBlur={e => { e.target.style.borderColor = error ? 'var(--accent)' : 'var(--border)'; e.target.style.boxShadow = 'none'; }}
-              placeholder={CATEGORIES.find(([value]) => value === category)[2]}
+              placeholder={placeholder || CATEGORIES.find(([value]) => value === category)[2]}
               style={{
                 width: '100%', padding: '13px 44px 13px 42px',
                 background: 'var(--bg2)',

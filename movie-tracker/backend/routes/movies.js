@@ -3,6 +3,7 @@ const Movie = require('../models/Movie');
 const requireAuth = require('../middleware/auth');
 const { str, int, escapeRegex, sendError } = require('../lib/http');
 const { getStats } = require('../lib/stats');
+const { getYearReview, getYearPeople } = require('../lib/yearReview');
 const { perUser } = require('../lib/limits');
 const router = express.Router();
 
@@ -58,17 +59,30 @@ function buildFilter(query, userId) {
   return filter;
 }
 
+const timeZone = (req) => /^[+-](0\d|1[0-4]):[0-5]\d$/.test(str(req.query.tz)) ? req.query.tz : '+00:00';
+
 // Fixed paths must be defined BEFORE /:id to avoid route conflicts
 
 // GET /api/movies/stats/summary?tz=+05:30
 router.get('/stats/summary', async (req, res) => {
   try {
-    const tz = /^[+-](0\d|1[0-4]):[0-5]\d$/.test(str(req.query.tz)) ? req.query.tz : '+00:00';
-    res.json(await getStats(req.user._id, tz));
+    res.json(await getStats(req.user._id, timeZone(req)));
   } catch (err) {
     sendError(res, err, 'stats');
   }
 });
+
+// GET /api/movies/year/2026?tz=+05:30, and .../people for directors, actors and hours
+const yearRoute = (load, label) => async (req, res) => {
+  if (!/^(19|20)\d\d$/.test(req.params.year)) return res.status(400).json({ error: 'Invalid year' });
+  try {
+    res.json(await load(req.user._id, Number(req.params.year), timeZone(req)));
+  } catch (err) {
+    sendError(res, err, label);
+  }
+};
+router.get('/year/:year', yearRoute(getYearReview, 'year review'));
+router.get('/year/:year/people', yearRoute(getYearPeople, 'year people'));
 
 // Just enough about every saved title to show "already added" badges
 router.get('/index', async (req, res) => {

@@ -23,6 +23,7 @@ async function getTitle(type, id) {
     tmdb_rating: roundRating(data.vote_average),
     imdb_id: data.external_ids?.imdb_id || null,
     total_seasons: data.number_of_seasons || null,
+    runtime: data.runtime || null, // minutes, films only
     directors: makers.slice(0, 4).map(toPerson),
     cast: (data.credits?.cast || []).slice(0, 6).map(toPerson),
     // Season 0 is specials

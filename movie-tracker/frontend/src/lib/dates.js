@@ -25,4 +25,12 @@ export function utcOffset(date = new Date()) {
   return `${minutes < 0 ? '-' : '+'}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
+// "2026-12" → "Dec" or "December 2026"
+const month = (key, options) => {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-US', options);
+};
+export const shortMonth = (key) => month(key, { month: 'short' });
+export const longMonth = (key) => month(key, { month: 'long', year: 'numeric' });
+
 export const formatDate = (value) => value ? new Date(value).toLocaleDateString() : '';

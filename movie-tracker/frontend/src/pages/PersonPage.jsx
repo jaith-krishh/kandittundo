@@ -10,8 +10,8 @@ import { SORTS, sortTitles } from '../lib/sortTitles';
 import { useData } from '../lib/useData';
 
 // All films of a director or actor
-export default function PersonPage({ personId }) {
-  const { data: person, error, retry } = useData(`person:${personId}`, () => getPerson(personId));
+export default function PersonPage({ id }) {
+  const { data: person, error, retry } = useData(`person:${id}`, () => getPerson(id));
   const { findSaved } = useMovies();
   const [chosenJob, setJob] = useState(null);
   const [mediaType, setMediaType] = useState('all');
