@@ -247,7 +247,12 @@ button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .people-counts { list-style: none; }
 .people-counts li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; }
 .people-counts li + li { border-top: 1px solid var(--border); }
-.year-picture { display: block; margin: 0 auto; max-width: 100%; max-height: 65vh; border-radius: 10px; }
+.year-share { padding: 20px; max-width: 400px; max-height: calc(100vh - 48px); overflow-y: auto; text-align: center; }
+.year-picture { display: block; margin: 0 auto; max-width: 100%; max-height: 52vh; border-radius: 10px; }
+.share-steps { margin-top: 16px; font-size: 13px; line-height: 1.6; text-align: left; color: var(--text2); overflow-wrap: anywhere; }
+.share-steps strong { color: var(--text); }
+.share-steps ol { padding-left: 18px; margin-top: 4px; }
+.share-steps p { color: var(--green); }
 @media (max-width: 520px) { .year-best { grid-template-columns: repeat(3, 1fr); } }
 
 /* Charts */

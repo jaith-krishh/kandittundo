@@ -3,7 +3,8 @@ import { languageName } from './constants';
 // The place in the user's own order, or the rating when they haven't placed it
 export const bestLabel = (m) => m.rank != null ? `#${m.rank}` : `★ ${m.rating}`;
 
-// Drawn at the size of a phone story
+// Drawn at the size of a phone story. Instagram covers the top and bottom with the account name and
+// the reply box, so nothing important goes above 220 or below 1700.
 const W = 1080;
 const H = 1920;
 const EDGE = 80;
@@ -61,44 +62,45 @@ export async function drawYearPicture(canvas, { review, people, name, site }) {
   ctx.fillStyle = COLORS.accent;
   ctx.fillRect(0, 0, W, 12);
 
-  const logo = write(ctx, 'kandittundo', EDGE, 140, { size: 44, weight: 700 });
-  write(ctx, '?', EDGE + logo, 140, { size: 44, weight: 700, color: COLORS.accent });
-  write(ctx, `${name}'s ${review.year}`, EDGE, 250, { size: 60, weight: 700 });
+  const logo = write(ctx, 'kandittundo', EDGE, 150, { size: 40, weight: 700 });
+  write(ctx, '?', EDGE + logo, 150, { size: 40, weight: 700, color: COLORS.accent });
+  write(ctx, `${name}'s ${review.year}`, EDGE, 270, { size: 60, weight: 700 });
 
-  const total = write(ctx, review.total, EDGE - 10, 500, { size: 240, weight: 700, color: COLORS.accent });
-  write(ctx, review.total === 1 ? 'title' : 'titles', EDGE + total + 20, 440, { size: 56, weight: 600, max: 400 });
-  write(ctx, 'watched', EDGE + total + 20, 500, { size: 56, weight: 600, max: 400 });
+  const total = write(ctx, review.total, EDGE - 8, 460, { size: 190, weight: 700, color: COLORS.accent });
+  write(ctx, review.total === 1 ? 'title' : 'titles', EDGE + total + 20, 404, { size: 50, weight: 600, max: 400 });
+  write(ctx, 'watched', EDGE + total + 20, 460, { size: 50, weight: 600, max: 400 });
   write(ctx, [
     review.films && `${review.films} ${review.films === 1 ? 'film' : 'films'}`,
     review.shows && `${review.shows} ${review.shows === 1 ? 'show' : 'shows'}`,
     people?.hours && `${people.hours} hours of films`
-  ].filter(Boolean).join('  ·  '), EDGE, 580, { size: 36, color: COLORS.muted });
+  ].filter(Boolean).join('  ·  '), EDGE, 525, { size: 36, color: COLORS.muted });
 
-  let y = 690;
+  let y = 605;
   if (review.best.length) {
     write(ctx, review.ownOrder ? `MY TOP ${review.best.length}` : 'MY HIGHEST RATED', EDGE, y, { size: 28, weight: 600, color: COLORS.muted });
-    // The favourite is large, up to four more stand next to it
+    // The favourite is large. Next to it stand up to four more, or up to nine smaller ones.
     const big = { w: 440, h: 660 };
-    const small = { w: 220, h: 312 };
-    const top = y + 36;
+    const many = review.best.length > 5;
+    const small = many ? { w: 140, h: 206, columns: 3, gapY: 21 } : { w: 220, h: 312, columns: 2, gapY: 36 };
+    const top = y + 30;
     review.best.forEach((m, i) => {
       const box = i ? small : big;
-      const x = i ? EDGE + big.w + 20 + ((i - 1) % 2) * (small.w + 20) : EDGE;
-      const boxY = i ? top + Math.floor((i - 1) / 2) * (small.h + 36) : top;
+      const x = i ? EDGE + big.w + 20 + ((i - 1) % small.columns) * (small.w + 20) : EDGE;
+      const boxY = i ? top + Math.floor((i - 1) / small.columns) * (small.h + small.gapY) : top;
       drawPoster(ctx, posters[i], x, boxY, box.w, box.h);
       const label = bestLabel(m);
-      const size = i ? 26 : 38;
+      const size = !i ? 38 : many ? 22 : 26;
       ctx.font = font(size, 700);
       const width = ctx.measureText(label).width + size;
       ctx.fillStyle = 'rgba(0,0,0,0.8)';
       ctx.beginPath();
-      ctx.roundRect(x + box.w - width - 12, boxY + 12, width, size * 1.6, 8);
+      ctx.roundRect(x + box.w - width - 8, boxY + 8, width, size * 1.6, 8);
       ctx.fill();
-      write(ctx, label, x + box.w - 12 - width / 2, boxY + 12 + size * 1.15, { size, weight: 700, color: COLORS.gold, align: 'center' });
+      write(ctx, label, x + box.w - 8 - width / 2, boxY + 8 + size * 1.15, { size, weight: 700, color: COLORS.gold, align: 'center' });
     });
-    y = top + big.h + 60;
+    y = top + big.h + 54;
     write(ctx, review.best[0].title, EDGE, y, { size: 42, weight: 700 });
-    y += 90;
+    y += 74;
   }
 
   const facts = [
@@ -110,12 +112,13 @@ export async function drawYearPicture(canvas, { review, people, name, site }) {
   const column = (W - 2 * EDGE) / 2;
   facts.forEach(([label, value], i) => {
     const x = EDGE + (i % 2) * column;
-    const lineY = y + Math.floor(i / 2) * 120;
+    const lineY = y + Math.floor(i / 2) * 108;
     write(ctx, label, x, lineY, { size: 28, color: COLORS.muted, max: column - 30 });
     write(ctx, value, x, lineY + 48, { size: 40, weight: 700, max: column - 30 });
   });
 
-  write(ctx, site, W / 2, H - 60, { size: 30, color: COLORS.muted, align: 'center' });
+  // Room for Instagram's Link sticker around it
+  write(ctx, site, W / 2, 1700, { size: 34, weight: 600, align: 'center' });
   return new Promise((resolve, reject) =>
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not make the picture')), 'image/png'));
 }

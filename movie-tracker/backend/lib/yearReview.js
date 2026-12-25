@@ -5,6 +5,7 @@ const { offsetMinutes } = require('./stats');
 const { getTitle } = require('./titles');
 
 const TOP = 5;
+const BEST = 10;
 const MAX_LOOKUPS = 1000; // stays below the size of the title cache
 const PARALLEL = 10;
 
@@ -29,7 +30,7 @@ function bestOf(titles) {
   const ranked = titles.filter(m => m.rank != null).sort((a, b) => a.rank - b.rank);
   const rest = titles.filter(m => m.rank == null && m.rating != null)
     .sort((a, b) => b.rating - a.rating || b.date_watched - a.date_watched);
-  return { ownOrder: ranked.length > 0, best: [...ranked, ...rest].slice(0, TOP) };
+  return { ownOrder: ranked.length > 0, best: [...ranked, ...rest].slice(0, BEST) };
 }
 
 async function getYearReview(userId, year, tz) {
