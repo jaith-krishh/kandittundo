@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useMovies } from '../context/MovieContext';
 import { useRatingForm } from '../lib/useRatingForm';
-import { getDetails, errorMessage } from '../api';
+import { useDetails } from '../lib/useDetails';
+import { errorMessage } from '../api';
 import Poster from './Poster';
 import RatingFields from './RatingFields';
+import Score from './Score';
 import SeasonRatings from './SeasonRatings';
 
 export default function SearchPreviewModal({ movie, onClose, onAdded }) {
@@ -14,7 +16,7 @@ export default function SearchPreviewModal({ movie, onClose, onAdded }) {
   const form = useRatingForm(subject, { allSeasonsWatched: true });
   const { setTotalSeasons } = form;
   const [rating, setRating] = useState(false); // the "Mark as Watched" form is open
-  const [seasonsPending, setSeasonsPending] = useState(movie.media_type === 'tv');
+  const { details, loaded } = useDetails(movie);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -22,14 +24,9 @@ export default function SearchPreviewModal({ movie, onClose, onAdded }) {
   const alreadyWatched = existing?.status === 'watched';
   const alreadyWatchlist = existing?.status === 'watchlist';
 
-  // The number of seasons is only needed (and fetched) once the form opens
   useEffect(() => {
-    if (!rating || !isTV) return;
-    getDetails(movie.movie_id, 'tv')
-      .then(d => { if (d.total_seasons) setTotalSeasons(d.total_seasons); })
-      .catch(() => {}) // the show can still be rated as a whole
-      .finally(() => setSeasonsPending(false));
-  }, [rating, isTV, movie.movie_id, setTotalSeasons]);
+    if (isTV && details.total_seasons) setTotalSeasons(details.total_seasons);
+  }, [isTV, details.total_seasons, setTotalSeasons]);
 
   const save = async (action) => {
     setError('');
@@ -76,9 +73,7 @@ export default function SearchPreviewModal({ movie, onClose, onAdded }) {
               {movie.genres?.slice(0, 3).map(g => <span key={g} className="badge">{g}</span>)}
             </div>
 
-            {movie.tmdb_rating && (
-              <div style={{ fontSize: 13, color: 'var(--gold)', marginBottom: 8, fontWeight: 600 }}>TMDB {movie.tmdb_rating} / 10</div>
-            )}
+            <Score rating={details.tmdb_rating || movie.tmdb_rating} style={{ display: 'block', marginBottom: 8 }} />
             {movie.overview && <p className="overview" style={{ marginBottom: 12 }}>{movie.overview}</p>}
             {error && <div className="error-text" role="alert" style={{ marginBottom: 8 }}>{error}</div>}
 
@@ -96,7 +91,7 @@ export default function SearchPreviewModal({ movie, onClose, onAdded }) {
               </div>
             ) : (
               <div className="form-stack">
-                {seasonsPending && <div className="muted" style={{ fontSize: 12 }}>Loading seasons...</div>}
+                {isTV && !loaded && <div className="muted" style={{ fontSize: 12 }}>Loading seasons...</div>}
                 {isTV && form.seasons.length > 0 && <SeasonRatings form={form} title="Season Ratings" />}
                 <RatingFields form={form} hasSeasons={isTV} />
                 <div style={{ display: 'flex', gap: 8 }}>

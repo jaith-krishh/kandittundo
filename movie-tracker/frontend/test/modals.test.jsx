@@ -28,15 +28,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const openFromWatchlist = async (movie, button) => {
+const openFromWatchlist = async (movie) => {
   api.getMovies.mockResolvedValue({ movies: [movie], total: 1 });
   render(<MovieProvider><WatchlistPage /></MovieProvider>);
-  await userEvent.click(await screen.findByText('Mark Watched'));
-  await userEvent.click(await screen.findByText(button));
+  await userEvent.click(await screen.findByText('Mark Watched')); // one click, straight to the form
 };
 
 it('marks a film as watched on a chosen date and removes it from the watchlist', async () => {
-  await openFromWatchlist(film, 'Watched');
+  await openFromWatchlist(film);
   const date = await screen.findByLabelText(/Date Watched/);
   await userEvent.clear(date);
   await userEvent.type(date, '2021-08-15');
@@ -51,8 +50,19 @@ it('marks a film as watched on a chosen date and removes it from the watchlist',
   await screen.findByText(/Your watchlist is empty/);
 });
 
+it('shows the season form in one click, never the plain form while seasons are loading', async () => {
+  let answer;
+  api.getDetails.mockReturnValue(new Promise(resolve => { answer = resolve; }));
+  await openFromWatchlist(show);
+  await screen.findByText('Loading seasons...');
+  expect(screen.queryByText('Save')).toBeNull();
+  answer({ total_seasons: 3, tmdb_rating: 8.4 });
+  await screen.findByText('Save Progress');
+  screen.getByText('IMDb 8.4 / 10');
+});
+
 it('refuses a rating above 10 without calling the server', async () => {
-  await openFromWatchlist(film, 'Watched');
+  await openFromWatchlist(film);
   await userEvent.type(await screen.findByLabelText(/Rating/), '11');
   await userEvent.click(screen.getByText('Save'));
   await screen.findByText('Ratings must be between 0 and 10');
@@ -60,7 +70,7 @@ it('refuses a rating above 10 without calling the server', async () => {
 });
 
 it('saves progress on a show, including seasons without a rating', async () => {
-  await openFromWatchlist(show, 'Track Seasons');
+  await openFromWatchlist(show);
   await userEvent.click(await screen.findByLabelText('Season 1 watched'));
   await userEvent.click(screen.getByLabelText('Season 2 watched'));
   await userEvent.type(screen.getByLabelText('Season 2 rating'), '9');

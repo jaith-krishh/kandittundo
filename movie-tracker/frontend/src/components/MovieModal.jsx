@@ -3,21 +3,23 @@ import { useMovies } from '../context/MovieContext';
 import { useRatingForm } from '../lib/useRatingForm';
 import { countryName } from '../lib/constants';
 import { formatDate } from '../lib/dates';
-import { getTrailer, getProviders, getDetails, errorMessage } from '../api';
+import { useDetails } from '../lib/useDetails';
+import { getTrailer, getProviders, errorMessage } from '../api';
 import Poster from './Poster';
 import RatingFields, { DateField } from './RatingFields';
+import Score from './Score';
 import SeasonRatings from './SeasonRatings';
 
 const STATUS_LABEL = { dropped: 'Dropped', completed: 'Completed', ongoing: 'Ongoing' };
 
-export default function MovieModal({ movie, onClose }) {
+export default function MovieModal({ movie, initialView = 'info', onClose }) {
   const { markWatched, editMovie, removeMovie } = useMovies();
   const form = useRatingForm(movie);
   const { setTotalSeasons } = form;
-  const [view, setView] = useState('info'); // 'info' | 'rate'
+  const [view, setView] = useState(initialView); // 'info' | 'rate'
   const [transitioning, setTransitioning] = useState(false);
   const [trailer, setTrailer] = useState(null);
-  const [details, setDetails] = useState({});
+  const { details, loaded } = useDetails(movie);
   const [watch, setWatch] = useState(null); // { country, providers }
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -26,18 +28,19 @@ export default function MovieModal({ movie, onClose }) {
   const isWatched = movie.status === 'watched';
   const isMultiSeason = isTV && form.seasons.length > 1;
   const overview = details.overview || movie.overview;
-  const tmdbRating = details.tmdb_rating || movie.tmdb_rating;
+  // Until the season count is known, a show can't tell which form it needs
+  const seasonsPending = isTV && !loaded && !form.seasons.length;
 
   useEffect(() => {
     const type = movie.media_type || 'movie';
     // These are extras: without them the modal still works, so failures are ignored
     getTrailer(movie.movie_id, type).then(d => setTrailer(d.key)).catch(() => {});
     getProviders(movie.movie_id, type).then(setWatch).catch(() => {});
-    getDetails(movie.movie_id, type).then(d => {
-      setDetails(d);
-      if (type === 'tv' && d.total_seasons) setTotalSeasons(d.total_seasons);
-    }).catch(() => {});
-  }, [movie.movie_id, movie.media_type, setTotalSeasons]);
+  }, [movie.movie_id, movie.media_type]);
+
+  useEffect(() => {
+    if (isTV && details.total_seasons) setTotalSeasons(details.total_seasons);
+  }, [isTV, details.total_seasons, setTotalSeasons]);
 
   const switchTo = (next) => {
     setSaveError('');
@@ -185,9 +188,7 @@ export default function MovieModal({ movie, onClose }) {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
               {movie.genres.map(g => <span key={g} className="badge">{g}</span>)}
             </div>
-            {tmdbRating && (
-              <div style={{ fontSize: 13, color: 'var(--gold)', fontWeight: 600, marginBottom: 8 }}>TMDB {tmdbRating} / 10</div>
-            )}
+            <Score rating={details.tmdb_rating || movie.tmdb_rating} style={{ display: 'block', marginBottom: 8 }} />
 
             {watch?.providers.length > 0 && (
               <div style={{ marginBottom: 12 }}>
@@ -206,7 +207,9 @@ export default function MovieModal({ movie, onClose }) {
             )}
 
             <div style={{ transition: 'opacity 0.2s ease', opacity: transitioning ? 0 : 1 }}>
-              {view === 'info' ? info : isMultiSeason && !isWatched ? seasonTracker : ratingForm}
+              {view === 'info' ? info
+                : seasonsPending ? <div className="muted" style={{ fontSize: 13 }}>Loading seasons...</div>
+                : isMultiSeason && !isWatched ? seasonTracker : ratingForm}
             </div>
           </div>
         </div>

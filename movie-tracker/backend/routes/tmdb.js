@@ -28,7 +28,7 @@ router.param('id', (req, res, next, id) => {
   next();
 });
 
-// GET /api/tmdb/details/:type/:id — fetch overview + rating for existing movies
+// GET /api/tmdb/details/:type/:id — overview, rating and season count
 router.get('/details/:type/:id', async (req, res) => {
   const { type, id } = req.params;
   const key = `${type}:${id}`;
@@ -48,12 +48,27 @@ router.get('/details/:type/:id', async (req, res) => {
   }
 });
 
+// One or two letters match thousands of titles, and TMDB's combined search buries films really
+// called "M" or "Pi" under them. Look further for those, and put exact titles first.
+const SHORT_QUERY = 2;
+async function searchShort(q, params) {
+  const lists = await Promise.all([['movie', 1], ['movie', 2], ['tv', 1]].map(async ([type, page]) => {
+    const data = await tmdbGet(`/search/${type}`, { ...params, page });
+    return data.results.map(m => ({ ...m, media_type: type }));
+  }));
+  const wanted = q.toLowerCase();
+  const isExact = (m) => [m.title, m.name, m.original_title, m.original_name].some(t => t?.toLowerCase() === wanted);
+  // Pages can overlap when TMDB's order shifts between two requests
+  const unique = [...new Map(lists.flat().map(m => [`${m.media_type}:${m.id}`, m])).values()];
+  return unique.sort((a, b) => isExact(b) - isExact(a) || (b.popularity || 0) - (a.popularity || 0));
+}
+
 // GET /api/tmdb/search?q=query&lang=ko
 router.get('/search', async (req, res) => {
   const q = str(req.query.q).trim().slice(0, 100);
   const langParam = str(req.query.lang).trim();
   const lang = /^[a-z]{2}$/.test(langParam) ? langParam : '';
-  if (q.length < 3) return res.json([]);
+  if (!q) return res.json([]);
 
   const cacheKey = `${lang}::${q.toLowerCase()}`;
   const cached = searchCache.get(cacheKey);
@@ -63,13 +78,14 @@ router.get('/search', async (req, res) => {
     const params = { query: q, page: 1 };
     if (lang) params.with_original_language = lang;
 
-    const data = await tmdbGet('/search/multi', params);
+    const short = q.length <= SHORT_QUERY;
+    const found = short ? await searchShort(q, params) : (await tmdbGet('/search/multi', params)).results;
 
-    const results = data.results
+    const results = found
       .filter(m => m.media_type === 'movie' || m.media_type === 'tv')
       // If language filter set, enforce it (TMDB multi-search doesn't always respect with_original_language)
       .filter(m => !lang || m.original_language === lang)
-      .slice(0, 10)
+      .slice(0, short ? 20 : 10)
       .map(m => toEntry(m, m.media_type));
 
     searchCache.set(cacheKey, results);

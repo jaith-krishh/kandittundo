@@ -59,7 +59,7 @@ router.get('/', async (req, res) => {
     const map = isTV ? TV_GENRE_IDS : MOVIE_GENRE_IDS;
     const unsupported = genres.filter(g => !Object.hasOwn(map, g) || !map[g]);
     if (unsupported.length) {
-      return res.status(400).json({ error: `TMDB has no ${isTV ? 'TV ' : ''}genre for: ${unsupported.join(', ')}` });
+      return res.status(400).json({ error: `No ${isTV ? 'TV ' : ''}genre available for: ${unsupported.join(', ')}` });
     }
     // Comma = TMDB "AND": results must match every selected genre
     params.with_genres = [...new Set(genres.map(g => map[g]))].join(',');

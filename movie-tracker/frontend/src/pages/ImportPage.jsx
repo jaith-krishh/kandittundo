@@ -16,7 +16,7 @@ function UnmatchedSearch({ onSelect }) {
 
   useEffect(() => {
     clearTimeout(timer.current);
-    if (q.length < 3) { setResults([]); return; }
+    if (!q.trim()) { setResults([]); return; }
     timer.current = setTimeout(async () => {
       setSearching(true);
       try {

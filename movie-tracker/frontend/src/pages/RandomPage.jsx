@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { getRandomMovie, errorMessage } from '../api';
 import { useMovies } from '../context/MovieContext';
+import Score from '../components/Score';
 import ToggleGroup from '../components/ToggleGroup';
 import { GENRES, LANGUAGES } from '../lib/constants';
 
@@ -189,11 +190,7 @@ export default function RandomPage() {
 
               <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 10, flexWrap: 'wrap' }}>
                 <span style={{ color: 'var(--text2)', fontSize: 13 }}>{result.release_year}</span>
-                {result.tmdb_rating && (
-                  <span style={{ color: 'var(--gold)', fontWeight: 600, fontSize: 13 }}>
-                    TMDB ★ {result.tmdb_rating}
-                  </span>
-                )}
+                <Score rating={result.tmdb_rating} />
                 {result.original_language && (
                   <span style={{ fontSize: 11, background: 'var(--bg3)', color: 'var(--text2)',
                     padding: '2px 7px', borderRadius: 4 }}>

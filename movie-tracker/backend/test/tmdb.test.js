@@ -41,6 +41,22 @@ test('"where to watch" follows the user\'s country and never shows another one\'
   await me.post('/auth/profile').send({ country: 'usa' }).expect(400);
 });
 
+test('one-letter searches work, with exact titles first and no duplicates', async () => {
+  const me = await login();
+  const paths = [];
+  ctx.tmdb = (path, { page }) => {
+    paths.push(`${path}:${page}`);
+    if (path === '/search/tv') return { results: [{ id: 1, name: 'M', popularity: 2 }] };
+    return { results: page === 1
+      ? [{ id: 1, title: 'M3GAN', popularity: 90 }, { id: 2, title: 'M', popularity: 5 }]
+      : [{ id: 1, title: 'M3GAN', popularity: 90 }, { id: 3, title: 'm', popularity: 9 }] };
+  };
+  const { body } = await me.get('/tmdb/search?q=M').expect(200);
+  assert.deepEqual(body.map(m => `${m.media_type}${m.movie_id}`), ['movie3', 'movie2', 'tv1', 'movie1']);
+  assert.deepEqual(paths.sort(), ['/search/movie:1', '/search/movie:2', '/search/tv:1']);
+  assert.deepEqual((await me.get('/tmdb/search?q=%20').expect(200)).body, []);
+});
+
 test('only known types and numeric ids reach the TMDB URL', async () => {
   const me = await login();
   await me.get('/tmdb/details/person/1').expect(400);

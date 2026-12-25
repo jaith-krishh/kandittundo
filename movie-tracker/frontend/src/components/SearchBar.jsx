@@ -155,7 +155,7 @@ export default function SearchBar() {
     setError('');
     setLoading(false);
     const q = query.trim();
-    if (q.length < 3) { setResults([]); setOpen(false); return; }
+    if (!q) { setResults([]); setOpen(false); return; }
 
     const cacheKey = lang ? `${q}::${lang}` : q;
     const cached = getCached(cacheKey);
@@ -243,7 +243,7 @@ export default function SearchBar() {
           <div style={{
             position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0,
             background: 'var(--bg2)', border: '1px solid var(--border)',
-            borderRadius: 10, zIndex: 200, overflow: 'hidden',
+            borderRadius: 10, zIndex: 200, overflowY: 'auto', maxHeight: 'min(70vh, 760px)',
             boxShadow: '0 8px 32px rgba(0,0,0,0.5)'
           }}>
             {results.map(m => (
@@ -282,7 +282,7 @@ export default function SearchBar() {
           </div>
         )}
 
-        {open && !loading && results.length === 0 && query.trim().length >= 3 && (
+        {open && !loading && results.length === 0 && query.trim() && (
           <div style={{
             position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0,
             background: 'var(--bg2)', border: '1px solid var(--border)',

@@ -33,10 +33,10 @@ export default function WatchlistPage() {
         empty={ongoingOnly ? 'No ongoing TV shows.'
           : mediaType !== 'all' ? 'Nothing of this type on your watchlist.'
             : 'Your watchlist is empty. Search for movies above to add them.'}
-        renderActions={(m, open) => (
+        renderActions={(m, openForm) => (
           <>
             {m.watch_status === 'ongoing' && <span className="tag-ongoing">Ongoing</span>}
-            <button onClick={open} className="btn btn-primary btn-sm">
+            <button onClick={openForm} className="btn btn-primary btn-sm">
               {m.watch_status === 'ongoing' ? 'Continue' : 'Mark Watched'}
             </button>
           </>
