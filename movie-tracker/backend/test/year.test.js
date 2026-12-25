@@ -53,7 +53,7 @@ test('top directors and actors come from new films of the year, without the mont
   const { body } = await me.get('/movies/year/2026/people').expect(200);
   assert.deepEqual(body.directors.map(p => [p.name, p.count]), [['Favourite Director', 1], ['Rated Director', 1]]);
   assert.deepEqual(body.actors.map(p => [p.name, p.count]), [['Lead', 2]]);
-  assert.equal(body.hours, 8); // all four films; nothing is known about the show
+  assert.equal(body.hours, 6); // the three films outside March; nothing is known about the show
 });
 
 test('hours include the seasons of shows that were watched, also of shows not finished yet', async () => {
@@ -114,4 +114,28 @@ test('seasons really watched in an earlier year are left out of the hours of 202
   // Another year counts everything
   await me.put(`/movies/${squidGame._id}`).send({ date_watched: '2025-05-01T10:00:00Z' }).expect(200);
   assert.equal((await me.get('/movies/year/2025/people')).body.hours, 3);
+});
+
+test('films added in bulk in March 2026, and shows left out completely, are not in the total', async () => {
+  const me = await login();
+  const add = async (title, date_watched, fields) => (await me.post('/movies')
+    .send(movie({ title, date_watched, genres: ['Drama'], original_language: 'en', ...fields })).expect(201)).body;
+  await add('May', '2026-05-01T10:00:00Z', { rating: 6, genres: ['Crime'] });
+  await add('March', '2026-03-10T10:00:00Z', { rating: 10 });
+  const favourite = await add('March favourite', '2026-03-11T10:00:00Z', { rating: 9 });
+  await add('March in India', '2026-02-28T20:00:00Z', { rating: 10 });
+  await add('March show', '2026-03-12T10:00:00Z', { media_type: 'tv' });
+  await add('Dark', '2026-06-12T10:00:00Z', { media_type: 'tv', movie_id: 70523 });
+  await add('Last year', '2025-03-12T10:00:00Z');
+  const review = async (year) => (await me.get(`/movies/year/${year}?tz=%2B05:30`).expect(200)).body;
+  let body = await review(2026);
+  assert.deepEqual([body.total, body.films, body.shows, body.lastYear, body.avgRating], [2, 1, 1, 1, '6.0']);
+  assert.deepEqual(body.months.filter(m => m.count), [{ name: '2026-03', count: 1 }, { name: '2026-05', count: 1 }]);
+  assert.deepEqual(body.genres, [{ name: 'Crime', count: 1 }, { name: 'Drama', count: 1 }]);
+  assert.deepEqual(body.best.map(m => m.title), ['May']);
+  // What the user ranked themselves stays in their top 10
+  await me.put('/movies/ranking?tz=%2B05:30').send({ year: 2026, ids: [favourite._id] }).expect(200);
+  body = await review(2026);
+  assert.deepEqual(body.best.map(m => m.title), ['March favourite', 'May']);
+  assert.equal(body.total, 2);
 });

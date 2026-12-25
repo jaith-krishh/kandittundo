@@ -1,7 +1,7 @@
 const Movie = require('../models/Movie');
 const { mapLimit } = require('./mapLimit');
 const { rankByYear } = require('./ranking');
-const { SKIPPED_MONTHS } = require('./reviewExceptions');
+const { isCounted } = require('./reviewExceptions');
 const { monthKey, offsetMinutes } = require('./stats');
 const { getTitle } = require('./titles');
 const { getShowMinutes } = require('./watchTime');
@@ -27,16 +27,21 @@ function watchedIn(userId, year, tz, which = { status: 'watched' }) {
     .sort({ date_watched: 1, _id: 1 }).lean();
 }
 
-// The user's own order comes first; places they haven't filled go to the highest rated of the rest
-function bestOf(titles) {
+const countedIn = (titles, year, tz) => titles.filter(m => isCounted(m, year, monthKey(m.date_watched, tz)));
+
+// The user's own order comes first, whatever they put in it; places they haven't filled go to the
+// highest rated of the titles that count
+function bestOf(all, year, tz) {
+  const titles = rankByYear(all, tz);
   const ranked = titles.filter(m => m.rank != null).sort((a, b) => a.rank - b.rank);
-  const rest = titles.filter(m => m.rank == null && m.rating != null)
+  const rest = countedIn(titles, year, tz).filter(m => m.rank == null && m.rating != null)
     .sort((a, b) => b.rating - a.rating || b.date_watched - a.date_watched);
   return { ownOrder: ranked.length > 0, best: [...ranked, ...rest].slice(0, BEST) };
 }
 
 async function getYearReview(userId, year, tz) {
-  const [titles, before] = await Promise.all([watchedIn(userId, year, tz), watchedIn(userId, year - 1, tz)]);
+  const [all, before] = await Promise.all([watchedIn(userId, year, tz), watchedIn(userId, year - 1, tz)]);
+  const titles = countedIn(all, year, tz);
   const rated = titles.filter(m => m.rating != null);
   const months = Array.from({ length: 12 }, (_, i) => ({ name: `${year}-${String(i + 1).padStart(2, '0')}`, count: 0 }));
   for (const m of titles) months[new Date(m.date_watched.getTime() + offsetMinutes(tz) * 60000).getUTCMonth()].count++;
@@ -46,9 +51,9 @@ async function getYearReview(userId, year, tz) {
     total: titles.length,
     films,
     shows: titles.length - films,
-    lastYear: before.length,
+    lastYear: countedIn(before, year - 1, tz).length,
     avgRating: rated.length ? (rated.reduce((sum, m) => sum + m.rating, 0) / rated.length).toFixed(1) : null,
-    ...bestOf(rankByYear(titles, tz)),
+    ...bestOf(all, year, tz),
     months,
     genres: countUp(titles.flatMap(m => m.genres)).slice(0, TOP),
     languages: countUp(titles.map(m => m.original_language)).slice(0, TOP)
@@ -61,7 +66,7 @@ const ONGOING = { status: 'watchlist', watch_status: 'ongoing', media_type: 'tv'
 // Needs a TMDB request per title the first time, so it is loaded separately
 async function getYearPeople(userId, year, tz) {
   const [watched, ongoing] = await Promise.all([watchedIn(userId, year, tz), watchedIn(userId, year, tz, ONGOING)]);
-  const films = rankByYear(watched, tz).filter(m => m.media_type === 'movie').slice(-MAX_LOOKUPS);
+  const films = countedIn(rankByYear(watched, tz), year, tz).filter(m => m.media_type === 'movie').slice(-MAX_LOOKUPS);
   const shows = [...watched.filter(m => m.media_type === 'tv'), ...ongoing].slice(-MAX_LOOKUPS);
   const details = await mapLimit(films, PARALLEL, m => getTitle('movie', m.movie_id));
   const showMinutes = await mapLimit(shows, PARALLEL, m => getShowMinutes(m, year)).catch(() => []); // the rest still counts
@@ -69,7 +74,7 @@ async function getYearPeople(userId, year, tz) {
 
   // Directors and actors come from the new films of the year, the user's favourites first
   const newFilms = films.map((m, i) => ({ ...m, details: details[i] }))
-    .filter(m => m.release_year === String(year) && !SKIPPED_MONTHS.includes(monthKey(m.date_watched, tz)))
+    .filter(m => m.release_year === String(year))
     .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || (b.rating ?? -1) - (a.rating ?? -1));
   const people = (field) => {
     const found = new Map();

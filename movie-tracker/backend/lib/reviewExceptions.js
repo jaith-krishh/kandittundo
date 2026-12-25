@@ -1,7 +1,7 @@
 // Corrections to the Year in Review, for titles added in a year they weren't really watched in.
 // They apply to everyone. Remove a line to count it normally again.
 
-// Months left out of the top directors and actors, because many older films were added at once
+// Films dated in these months are left out, because many older ones were added at once
 const SKIPPED_MONTHS = ['2026-03'];
 
 const none = () => [];
@@ -28,4 +28,9 @@ const COUNTED_SEASONS = {
 
 const countedSeasons = (showId, seasons, year) => COUNTED_SEASONS[year]?.[showId]?.(seasons) ?? seasons;
 
-module.exports = { SKIPPED_MONTHS, countedSeasons };
+// Whether a title counts as watched in that year. A show without a single counted season doesn't.
+const isCounted = (m, year, month) => m.media_type === 'tv'
+  ? COUNTED_SEASONS[year]?.[m.movie_id] !== none
+  : !SKIPPED_MONTHS.includes(month);
+
+module.exports = { countedSeasons, isCounted };
