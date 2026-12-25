@@ -1,23 +1,26 @@
 const express = require('express');
 const User = require('../models/User');
 const Movie = require('../models/Movie');
+const Avatar = require('../models/Avatar');
 const { sendError } = require('../lib/http');
+const { USERNAME_RE, findByUsername, avatarPath } = require('../lib/users');
+const { limiter } = require('../lib/limits');
 
 const router = express.Router();
 
+// Anyone can call this, so make guessing through usernames slow
+const profileLimiter = limiter(200, 'Too many profile lookups, please try again in a few minutes');
+
+// Exact match first so older accounts that differ only by case still resolve predictably
+async function findPublicUser(username) {
+  if (!USERNAME_RE.test(username)) return null;
+  return await User.findOne({ username }) || findByUsername(username);
+}
+
 // GET /api/public/user/:username
-router.get('/user/:username', async (req, res) => {
+router.get('/user/:username', profileLimiter, async (req, res) => {
   try {
-    const { username } = req.params;
-
-    // Validate username format to prevent Regex Injection / ReDoS
-    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    // Exact match first so older accounts that differ only by case still resolve predictably
-    const user = await User.findOne({ username })
-      || await User.findOne({ username: { $regex: new RegExp(`^${username}$`, 'i') } });
+    const user = await findPublicUser(req.params.username);
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
@@ -50,7 +53,7 @@ router.get('/user/:username', async (req, res) => {
       profile: {
         displayName: user.displayName,
         username: user.username,
-        avatar: user.avatar,
+        avatar: avatarPath(user),
         joinedAt: user.createdAt
       },
       stats: {
@@ -59,9 +62,26 @@ router.get('/user/:username', async (req, res) => {
       },
       topMovies
     });
-
   } catch (err) {
     sendError(res, err, 'public profile');
+  }
+});
+
+// GET /api/public/avatar/:username — the picture itself. Private profiles only show it to their owner.
+router.get('/avatar/:username', async (req, res) => {
+  try {
+    const user = await findPublicUser(req.params.username);
+    const visible = user && (!user.isPrivate || req.user?._id.equals(user._id));
+    const avatar = visible && await Avatar.findOne({ userId: user._id });
+    if (!avatar) return res.status(404).json({ error: 'No picture' });
+    res.set({
+      'Content-Type': avatar.contentType,
+      'Cache-Control': 'private, max-age=604800', // the URL changes when the picture does
+      'Cross-Origin-Resource-Policy': 'same-site' // the dev frontend runs on another port
+    });
+    res.send(avatar.data);
+  } catch (err) {
+    sendError(res, err, 'avatar');
   }
 });
 

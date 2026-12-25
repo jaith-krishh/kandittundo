@@ -1,4 +1,4 @@
-const axios = require('axios');
+const { tmdbGet } = require('./tmdbClient');
 
 // In-memory genre map, populated once at server startup
 let genreMap = {};
@@ -43,19 +43,15 @@ async function initGenreCache() {
   while (attempts < 3) {
     try {
       // Fetch both movie and TV genres and merge
-      const [movieRes, tvRes] = await Promise.all([
-        axios.get('https://api.themoviedb.org/3/genre/movie/list', {
-          params: { api_key: process.env.TMDB_API_KEY }, timeout: 5000
-        }),
-        axios.get('https://api.themoviedb.org/3/genre/tv/list', {
-          params: { api_key: process.env.TMDB_API_KEY }, timeout: 5000
-        })
+      const [movies, tv] = await Promise.all([
+        tmdbGet('/genre/movie/list', {}, 5000),
+        tmdbGet('/genre/tv/list', {}, 5000)
       ]);
-      [...movieRes.data.genres, ...tvRes.data.genres].forEach(g => { genreMap[g.id] = g.name; });
+      [...movies.genres, ...tv.genres].forEach(g => { genreMap[g.id] = g.name; });
       initialized = true;
       console.log(`Genre cache loaded: ${Object.keys(genreMap).length} genres`);
       return;
-    } catch (err) {
+    } catch {
       attempts++;
       if (attempts < 3) await new Promise(r => setTimeout(r, 2000));
     }

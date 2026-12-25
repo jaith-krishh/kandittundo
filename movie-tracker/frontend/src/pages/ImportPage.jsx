@@ -1,78 +1,11 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { lookupImport, addMoviesBulk, searchTMDB } from '../api';
 import { useMovies } from '../context/MovieContext';
 import { mediaKey } from '../lib/media';
+import { parseCSV } from '../lib/csv';
 
 const LOOKUP_CHUNK = 10;
 const SAVE_CHUNK = 100;
-
-// Minimal RFC 4180 CSV parser: handles quoted fields containing commas, "" quotes and newlines
-function parseCSVRows(text) {
-  const rows = [];
-  let row = [], field = '', inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (inQuotes) {
-      if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
-      else if (c === '"') inQuotes = false;
-      else field += c;
-    } else if (c === '"') inQuotes = true;
-    else if (c === ',') { row.push(field); field = ''; }
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++;
-      row.push(field); rows.push(row); row = []; field = '';
-    } else field += c;
-  }
-  if (field || row.length) { row.push(field); rows.push(row); }
-  return rows.map(r => r.map(f => f.trim())).filter(r => r.some(Boolean));
-}
-
-// Header names used by Letterboxd, IMDb and hand-made CSVs, most specific first
-const TITLE_COLS = ['name', 'title', 'film', 'movie'];
-const YEAR_COLS = ['year', 'release year'];
-const RATING_COLS = ['rating', 'your rating', 'my rating', 'myrating', 'score'];
-const DATE_COLS = ['watched date', 'date watched', 'date rated', 'date'];
-
-function parseCSV(text) {
-  const rows = parseCSVRows(text.replace(/^\uFEFF/, ''));
-  if (rows.length === 0) return [];
-  const header = rows[0].map(c => c.toLowerCase());
-  const hasHeader = header.some(c => TITLE_COLS.includes(c) || RATING_COLS.includes(c));
-  const col = (names) => {
-    if (!hasHeader) return -1;
-    for (const name of names) {
-      const idx = header.indexOf(name);
-      if (idx >= 0) return idx;
-    }
-    return -1;
-  };
-  const titleCol = Math.max(col(TITLE_COLS), 0);
-  const yearCol = col(YEAR_COLS);
-  const ratingCol = col(RATING_COLS);
-  const dateCol = col(DATE_COLS);
-
-  const parsed = (hasHeader ? rows.slice(1) : rows).map(parts => {
-    const title = parts[titleCol];
-    if (!title) return null;
-    const year = /^\d{4}$/.test(parts[yearCol] || '') ? parts[yearCol] : null;
-    const rawRating = ratingCol >= 0 ? parseFloat(parts[ratingCol]) : NaN;
-    const date = dateCol >= 0 && parts[dateCol] ? new Date(parts[dateCol]) : null;
-    return {
-      title, year,
-      rawRating: Number.isFinite(rawRating) ? rawRating : null,
-      date: date && !isNaN(date) ? date.toISOString() : null
-    };
-  }).filter(Boolean);
-
-  // Decide the rating scale for the whole file: Letterboxd uses 0.5-5 stars, IMDb uses 1-10
-  const ratings = parsed.map(p => p.rawRating).filter(r => r != null);
-  const fivePointScale = ratings.length > 0 && Math.max(...ratings) <= 5;
-  return parsed.map(({ rawRating, ...p }) => ({
-    ...p,
-    rating: rawRating == null ? null
-      : Math.min(Math.max(fivePointScale ? Math.round(rawRating * 20) / 10 : rawRating, 0), 10)
-  }));
-}
 
 // Inline search for unmatched items
 function UnmatchedSearch({ onSelect }) {
@@ -100,14 +33,7 @@ function UnmatchedSearch({ onSelect }) {
         value={q}
         onChange={e => setQ(e.target.value)}
         placeholder="Search to find the correct movie..."
-        style={{
-          width: '100%', boxSizing: 'border-box',
-          background: 'rgb(28,28,30)', border: 'none', borderRadius: 6,
-          color: '#fff', padding: '7px 10px', fontSize: 12, outline: 'none',
-          boxShadow: '0 0 0 1px var(--border)'
-        }}
-        onFocus={e => e.target.style.boxShadow = '0 0 0 2px skyblue'}
-        onBlur={e => e.target.style.boxShadow = '0 0 0 1px var(--border)'}
+        className="input input-sm"
       />
       {searching && <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4 }}>Searching...</div>}
       {results.length > 0 && (
@@ -145,12 +71,10 @@ export default function ImportPage() {
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState('');
   const [summary, setSummary] = useState(null);
-  const { allMovies, refreshAll } = useMovies();
+  const { findSaved, refreshIndex } = useMovies();
   const fileRef = useRef();
 
-  // Titles already in the user's list, to detect duplicates
-  const existingKeys = useMemo(() => new Set(allMovies.map(mediaKey)), [allMovies]);
-  const isDupeOf = (item) => item.selected && existingKeys.has(mediaKey(item.selected));
+  const isDupeOf = (item) => item.selected && Boolean(findSaved(item.selected));
 
   const handleFile = async (e) => {
     const file = e.target.files[0];
@@ -223,7 +147,7 @@ export default function ImportPage() {
         totals.failed += chunk.length;
       }
     }
-    await refreshAll();
+    await refreshIndex();
     setSummary(totals);
     setSaving(false);
     setProgress('');

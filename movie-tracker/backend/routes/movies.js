@@ -1,7 +1,9 @@
 const express = require('express');
 const Movie = require('../models/Movie');
 const requireAuth = require('../middleware/auth');
-const { str, sendError } = require('../lib/http');
+const { str, int, escapeRegex, sendError } = require('../lib/http');
+const { getStats } = require('../lib/stats');
+const { perUser } = require('../lib/limits');
 const router = express.Router();
 
 // All movie routes require auth
@@ -14,6 +16,12 @@ const CREATE_FIELDS = ['movie_id', 'media_type', 'title', 'original_language', '
 const UPDATE_FIELDS = ['rating', 'remarks', 'rewatch_value', 'status',
   'date_watched', 'season_ratings', 'watch_status', 'total_seasons'];
 const MAX_BULK = 100;
+const PAGE_SIZE = 60;
+const MAX_PAGE_SIZE = 200;
+const MAX_RANKED = 20000;
+const SORT_FIELDS = ['rating', 'date_watched', 'date_added'];
+
+const bulkLimiter = perUser(200, 'Too many imports, please try again in a few minutes');
 
 function pick(body, fields) {
   const out = {};
@@ -29,67 +37,107 @@ function buildNew(body, userId) {
   return { ...doc, userId, cached_at: new Date() };
 }
 
-// Stats must be defined BEFORE /:id to avoid route conflict
+function buildFilter(query, userId) {
+  const filter = { userId };
+  const exact = { status: 'status', rewatch: 'rewatch_value', mediaType: 'media_type', watchStatus: 'watch_status' };
+  for (const [param, field] of Object.entries(exact)) {
+    if (str(query[param])) filter[field] = query[param];
+  }
+  const genres = [query.genre].flat().filter(g => typeof g === 'string' && g);
+  if (genres.length) filter.genres = { $in: genres };
+
+  const rating = {};
+  for (const [param, op] of [['minRating', '$gte'], ['maxRating', '$lte']]) {
+    const value = Number(str(query[param]) || NaN);
+    if (Number.isFinite(value)) rating[op] = value;
+  }
+  if (Object.keys(rating).length) filter.rating = rating;
+
+  const q = str(query.q).trim().slice(0, 100);
+  if (q) filter.title = new RegExp(escapeRegex(q), 'i');
+  return filter;
+}
+
+// Fixed paths must be defined BEFORE /:id to avoid route conflicts
+
+// GET /api/movies/stats/summary?tz=+05:30
 router.get('/stats/summary', async (req, res) => {
   try {
-    const uid = req.user._id;
-    const watched = await Movie.find({ userId: uid, status: 'watched' }, 'rating genres date_watched poster_url title');
-    const total = watched.length;
-    // Average only over titles that actually have a rating
-    const rated = watched.filter(m => m.rating != null);
-    const avgRating = rated.length
-      ? (rated.reduce((s, m) => s + m.rating, 0) / rated.length).toFixed(1)
-      : null;
-
-    const genreCount = {};
-    watched.forEach(m => m.genres.forEach(g => { genreCount[g] = (genreCount[g] || 0) + 1; }));
-    const topGenres = Object.entries(genreCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
-
-    const recent = await Movie.find({ userId: uid, status: 'watched' })
-      .sort({ date_watched: -1 })
-      .limit(5)
-      .select('title poster_url rating date_watched genres');
-
-    res.json({ total, avgRating, topGenres, recent });
+    const tz = /^[+-](0\d|1[0-4]):[0-5]\d$/.test(str(req.query.tz)) ? req.query.tz : '+00:00';
+    res.json(await getStats(req.user._id, tz));
   } catch (err) {
     sendError(res, err, 'stats');
   }
 });
 
-// Get all movies with filters
+// Just enough about every saved title to show "already added" badges
+router.get('/index', async (req, res) => {
+  try {
+    res.json(await Movie.find({ userId: req.user._id }, 'movie_id media_type status watch_status season_ratings').lean());
+  } catch (err) {
+    sendError(res, err, 'movie index');
+  }
+});
+
+// Every watched title, trimmed to what the ranking page shows
+router.get('/ranking', async (req, res) => {
+  try {
+    const movies = await Movie.find({ userId: req.user._id, status: 'watched' },
+      'movie_id media_type title poster_url release_year rating rank')
+      .sort({ rating: -1, date_watched: -1, _id: -1 }).lean();
+    res.json(movies);
+  } catch (err) {
+    sendError(res, err, 'get ranking');
+  }
+});
+
+// Save the user's own order. Body: { ids: [...] }, best first. Watched titles left out become unranked.
+router.put('/ranking', async (req, res) => {
+  try {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || ids.length > MAX_RANKED
+      || !ids.every(id => typeof id === 'string' && /^[0-9a-f]{24}$/.test(id))
+      || new Set(ids).size !== ids.length) {
+      return res.status(400).json({ error: 'Invalid ranking' });
+    }
+    const watched = await Movie.find({ userId: req.user._id, status: 'watched' }, 'rank').lean();
+    const current = new Map(watched.map(m => [String(m._id), m.rank ?? null]));
+    // Ignore titles that were deleted in another tab (or never belonged to this user)
+    const ranks = new Map(ids.filter(id => current.has(id)).map((id, i) => [id, i + 1]));
+    const changed = [...current].filter(([id, rank]) => rank !== (ranks.get(id) ?? null));
+    if (changed.length) {
+      await Movie.bulkWrite(changed.map(([id]) => ({
+        updateOne: { filter: { _id: id, userId: req.user._id }, update: { $set: { rank: ranks.get(id) ?? null } } }
+      })));
+    }
+    res.json({ ranked: ranks.size });
+  } catch (err) {
+    sendError(res, err, 'save ranking');
+  }
+});
+
+// One page of the user's list: { movies, total }. Filters, sorting and search all happen here.
 router.get('/', async (req, res) => {
   try {
-    const { genre, sortBy, sortOrder } = req.query;
-    const status = str(req.query.status);
-    const rewatch = str(req.query.rewatch);
-    const minRating = Number(str(req.query.minRating) || NaN);
-    const maxRating = Number(str(req.query.maxRating) || NaN);
+    const filter = buildFilter(req.query, req.user._id);
+    const field = SORT_FIELDS.includes(req.query.sortBy) ? req.query.sortBy : 'date_added';
+    const direction = req.query.sortOrder === 'asc' ? 1 : -1;
+    const limit = int(req.query.limit, { min: 1, max: MAX_PAGE_SIZE, fallback: PAGE_SIZE });
+    const offset = int(req.query.offset, { min: 0, max: 1e6, fallback: 0 });
 
-    const filter = { userId: req.user._id };
-    if (status) filter.status = status;
-    const genres = (Array.isArray(genre) ? genre : [genre]).filter(g => typeof g === 'string' && g);
-    if (genres.length) filter.genres = { $in: genres };
-    if (Number.isFinite(minRating) || Number.isFinite(maxRating)) {
-      filter.rating = {};
-      if (Number.isFinite(minRating)) filter.rating.$gte = minRating;
-      if (Number.isFinite(maxRating)) filter.rating.$lte = maxRating;
-    }
-    if (rewatch) filter.rewatch_value = rewatch;
-
-    const sortOptions = {};
-    if (sortBy === 'rating') sortOptions.rating = sortOrder === 'asc' ? 1 : -1;
-    else if (sortBy === 'date_watched') sortOptions.date_watched = sortOrder === 'asc' ? 1 : -1;
-    else sortOptions.date_added = -1;
-
-    const movies = await Movie.find(filter).sort(sortOptions);
-    res.json(movies);
+    const [movies, total] = await Promise.all([
+      // _id breaks ties, otherwise equal ratings could repeat or go missing between pages
+      Movie.find(filter).sort({ [field]: direction, _id: direction }).skip(offset).limit(limit),
+      Movie.countDocuments(filter)
+    ]);
+    res.json({ movies, total });
   } catch (err) {
     sendError(res, err, 'get movies');
   }
 });
 
 // Add many movies at once (CSV import). Skips ones already in the list.
-router.post('/bulk', async (req, res) => {
+router.post('/bulk', bulkLimiter, async (req, res) => {
   try {
     const { movies } = req.body;
     if (!Array.isArray(movies) || movies.length === 0 || movies.length > MAX_BULK) {
@@ -129,7 +177,7 @@ router.put('/:id', async (req, res) => {
     const movie = await Movie.findOneAndUpdate(
       { _id: req.params.id, userId: req.user._id },
       pick(req.body, UPDATE_FIELDS),
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     if (!movie) return res.status(404).json({ error: 'Movie not found' });
     res.json(movie);
@@ -141,7 +189,11 @@ router.put('/:id', async (req, res) => {
 // Delete movie
 router.delete('/:id', async (req, res) => {
   try {
-    await Movie.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
+    const movie = await Movie.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
+    // Close the gap it leaves in the user's ranking
+    if (movie?.rank != null) {
+      await Movie.updateMany({ userId: req.user._id, rank: { $gt: movie.rank } }, { $inc: { rank: -1 } });
+    }
     res.json({ message: 'Deleted' });
   } catch (err) {
     sendError(res, err, 'delete movie');

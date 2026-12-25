@@ -1,8 +1,8 @@
 const { resolveGenres } = require('./genreCache');
 
-const TMDB_BASE = 'https://api.themoviedb.org/3';
 const posterUrl = (p) => p ? `https://image.tmdb.org/t/p/w500${p}` : null;
 const yearOf = (date) => date ? date.split('-')[0] : 'N/A';
+const roundRating = (v) => v ? Math.round(v * 10) / 10 : null;
 
 // Map a TMDB movie/tv result onto the shape the app stores
 function toEntry(m, mediaType) {
@@ -16,8 +16,8 @@ function toEntry(m, mediaType) {
     genres: resolveGenres(m.genre_ids || []),
     release_year: yearOf(isTV ? m.first_air_date : m.release_date),
     overview: m.overview || '',
-    tmdb_rating: m.vote_average ? Math.round(m.vote_average * 10) / 10 : null
+    tmdb_rating: roundRating(m.vote_average)
   };
 }
 
-module.exports = { TMDB_BASE, posterUrl, toEntry };
+module.exports = { toEntry, roundRating };

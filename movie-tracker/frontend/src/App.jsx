@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { MovieProvider } from './context/MovieContext';
 import Navbar from './components/Navbar';
@@ -6,17 +6,15 @@ import SearchBar from './components/SearchBar';
 import WatchlistPage from './pages/WatchlistPage';
 import WatchedPage from './pages/WatchedPage';
 import RankingPage from './pages/RankingPage';
+import DashboardPage from './pages/DashboardPage';
 import TimelinePage from './pages/TimelinePage';
 import ImportPage from './pages/ImportPage';
 import RandomPage from './pages/RandomPage';
 import LandingPage from './pages/LandingPage';
 import ProfileSetupPage from './pages/ProfileSetupPage';
 import LoadingScreen from './components/LoadingScreen';
-import VantaBackground from './components/VantaBackground';
+import DotsBackground from './components/DotsBackground';
 import PublicProfilePage from './pages/PublicProfilePage';
-
-// The chart library is large; only load it when the dashboard is opened
-const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 
 const PAGES = {
   watchlist: WatchlistPage,
@@ -31,7 +29,7 @@ const PAGES = {
 // Each page lives at its own path (/watched, /ranking, ...) so refresh and the back button work
 const pageFromPath = () => {
   const name = window.location.pathname.slice(1);
-  return PAGES[name] ? name : 'watchlist';
+  return Object.hasOwn(PAGES, name) ? name : 'watchlist';
 };
 
 function AppInner() {
@@ -66,10 +64,10 @@ function AppInner() {
 
   const path = window.location.pathname;
   if (path.startsWith('/u/')) {
-    const username = decodeURIComponent(path.split('/')[2] || '');
+    const username = path.split('/')[2] || '';
     return (
       <>
-        <VantaBackground />
+        <DotsBackground />
         <PublicProfilePage username={username} />
       </>
     );
@@ -85,13 +83,11 @@ function AppInner() {
 
   return (
     <MovieProvider>
-      <VantaBackground />
+      <DotsBackground />
       <Navbar page={page} setPage={setPage} />
       <main style={{ maxWidth: 1200, margin: '0 auto', padding: '24px 16px' }}>
-      {page === 'watchlist' && <SearchBar />}
-        <Suspense fallback={<p style={{ color: 'var(--text2)' }}>Loading...</p>}>
-          <Page />
-        </Suspense>
+        {page === 'watchlist' && <SearchBar />}
+        <Page />
       </main>
     </MovieProvider>
   );

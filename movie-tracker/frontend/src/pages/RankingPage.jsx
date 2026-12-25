@@ -1,75 +1,172 @@
-import React, { useEffect, useState } from 'react';
-import { useMovies } from '../context/MovieContext';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getRanking, saveRanking, errorMessage } from '../api';
+import { orderByRating, placeAt, rankedOf, removeRank, unrankedOf } from '../lib/ranking';
+import Poster from '../components/Poster';
+import ToggleGroup from '../components/ToggleGroup';
 
-export default function RankingPage() {
-  const { movies, fetchMovies } = useMovies();
-  const [unratedOnly, setUnratedOnly] = useState(false);
+const SHOWN_AT_ONCE = 100;
+const SAVE_DELAY = 600;
 
-  useEffect(() => { fetchMovies({ status: 'watched' }); }, []);
+// Saves the order shortly after the last change, and straight away when leaving the page
+function useSaveOrder(onError) {
+  const timer = useRef(null);
+  const pending = useRef(null);
 
-  const watched = movies.filter(m => m.status === 'watched');
-  const rated = [...watched.filter(m => m.rating != null)].sort((a, b) => b.rating - a.rating);
-  const unrated = watched.filter(m => m.rating == null);
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current);
+    const ids = pending.current;
+    pending.current = null;
+    if (!ids) return;
+    try {
+      await saveRanking(ids);
+    } catch (err) {
+      onError(errorMessage(err, 'Could not save your order. Please try again.'));
+    }
+  }, [onError]);
 
-  const displayList = unratedOnly ? unrated : rated;
+  useEffect(() => () => { flush(); }, [flush]);
 
-  if (watched.length === 0) return (
-    <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text2)' }}>
-      <p>No watched movies to rank yet.</p>
+  return (movies) => {
+    pending.current = rankedOf(movies).map(m => m._id);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, SAVE_DELAY);
+  };
+}
+
+function Row({ movie, lead, children, ...props }) {
+  return (
+    <div className="list-row" {...props}>
+      {lead}
+      <Poster movie={movie} width={36} height={54} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 600 }}>{movie.title}</div>
+        <div className="muted" style={{ fontSize: 12 }}>{movie.release_year}</div>
+      </div>
+      {movie.rating != null && <span style={{ color: 'var(--gold)', fontWeight: 600 }}>{movie.rating}</span>}
+      {children}
     </div>
   );
+}
+
+// Type a number to move a title there. Keyed by rank, so it resets whenever the order changes.
+function PositionInput({ movie, onPlace }) {
+  const commit = (e) => {
+    const value = Number(e.target.value);
+    if (e.target.value !== '' && value !== movie.rank) onPlace(value);
+    else e.target.value = movie.rank ?? '';
+  };
+  return (
+    <input key={movie.rank} type="number" min="1" defaultValue={movie.rank ?? ''} placeholder="#"
+      className="input input-sm rank-input"
+      aria-label={`Position of ${movie.title}`}
+      onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); }} />
+  );
+}
+
+function MyOrder({ movies, onChange, limit }) {
+  const [dragged, setDragged] = useState(null);
+  const [over, setOver] = useState(null);
+  const ranked = rankedOf(movies);
+  const unranked = unrankedOf(movies);
+  const place = (movie, position) => onChange(placeAt(movies, movie._id, position));
+
+  return (
+    <>
+      {ranked.length === 0 && (
+        <div className="empty-state" style={{ padding: '24px 0' }}>
+          <p style={{ marginBottom: 12 }}>Put your favourites in your own order, whatever you rated them.</p>
+          {movies.some(m => m.rating != null) && (
+            <button onClick={() => onChange(orderByRating(movies))} className="btn btn-primary btn-sm">Start from my ratings</button>
+          )}
+        </div>
+      )}
+      <div className="list-stack">
+        {ranked.slice(0, limit).map(m => (
+          <Row key={m._id} movie={m} draggable
+            style={{ cursor: 'grab', opacity: dragged === m._id ? 0.4 : 1, borderColor: over === m._id ? 'var(--accent)' : undefined }}
+            onDragStart={e => { setDragged(m._id); e.dataTransfer.effectAllowed = 'move'; }}
+            onDragOver={e => { if (dragged) { e.preventDefault(); setOver(m._id); } }}
+            onDrop={e => { e.preventDefault(); if (dragged && dragged !== m._id) onChange(placeAt(movies, dragged, m.rank)); }}
+            onDragEnd={() => { setDragged(null); setOver(null); }}
+            lead={<PositionInput movie={m} onPlace={position => place(m, position)} />}>
+            <div style={{ display: 'flex', gap: 4 }}>
+              <button className="btn btn-ghost btn-sm" aria-label={`Move ${m.title} up`} disabled={m.rank === 1} onClick={() => place(m, m.rank - 1)}>↑</button>
+              <button className="btn btn-ghost btn-sm" aria-label={`Move ${m.title} down`} disabled={m.rank === ranked.length} onClick={() => place(m, m.rank + 1)}>↓</button>
+              <button className="btn btn-ghost btn-sm rank-remove" aria-label={`Take ${m.title} out of the ranking`} onClick={() => onChange(removeRank(movies, m._id))}>×</button>
+            </div>
+          </Row>
+        ))}
+      </div>
+      {ranked.length > 0 && unranked.length > 0 && (
+        <>
+          <div className="section-label" style={{ margin: '28px 0 10px' }}>Not in your order yet ({unranked.length})</div>
+          <div className="list-stack">
+            {unranked.slice(0, limit).map(m => (
+              <Row key={m._id} movie={m} lead={<PositionInput movie={m} onPlace={position => place(m, position)} />}>
+                <button className="btn btn-ghost btn-sm" onClick={() => place(m, ranked.length + 1)}>Add</button>
+              </Row>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+export default function RankingPage() {
+  const [movies, setMovies] = useState(null);
+  const [error, setError] = useState('');
+  const [view, setView] = useState('rating');
+  const [limit, setLimit] = useState(SHOWN_AT_ONCE);
+  const saveOrder = useSaveOrder(setError);
+
+  useEffect(() => {
+    getRanking().then(list => {
+      setMovies(list);
+      if (list.some(m => m.rank != null)) setView('mine');
+    }).catch(err => setError(errorMessage(err, 'Could not load your ranking. Please try again.')));
+  }, []);
+
+  const handleChange = (next) => {
+    setError('');
+    setMovies(next);
+    saveOrder(next);
+  };
+
+  const errorLine = error && <div className="error-text" role="alert" style={{ marginBottom: 16 }}>{error}</div>;
+  if (!movies) return errorLine || <p className="muted">Loading...</p>;
+  if (movies.length === 0) return <div className="empty-state"><p>No watched movies to rank yet.</p></div>;
+
+  const rated = movies.filter(m => m.rating != null); // the server already sorts by rating
+  const unrated = movies.filter(m => m.rating == null);
+  const shown = view === 'unrated' ? unrated : rated;
+  const longest = view === 'mine' ? Math.max(rankedOf(movies).length, unrankedOf(movies).length) : shown.length;
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>Ranking</h1>
-        {unrated.length > 0 && (
-          <button
-            onClick={() => setUnratedOnly(o => !o)}
-            style={{
-              padding: '6px 14px', borderRadius: 20, fontSize: 13, cursor: 'pointer',
-              border: `1px solid ${unratedOnly ? 'var(--accent)' : 'var(--border)'}`,
-              background: unratedOnly ? 'var(--accent)' : 'var(--bg2)',
-              color: unratedOnly ? '#fff' : 'var(--text2)',
-              fontWeight: 500, transition: 'all 0.15s'
-            }}
-          >
-            Unrated ({unrated.length})
-          </button>
-        )}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 24, flexWrap: 'wrap' }}>
+        <h1 className="page-title">Ranking</h1>
+        <ToggleGroup label="Order" value={view} onChange={v => { setView(v); setLimit(SHOWN_AT_ONCE); }}
+          options={[['rating', 'By rating'], ['mine', 'My order'], ...(unrated.length ? [['unrated', `Unrated (${unrated.length})`]] : [])]} />
       </div>
+      {errorLine}
 
-      {displayList.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text2)', fontSize: 14 }}>
-          {unratedOnly ? 'No unrated movies.' : 'No rated movies yet.'}
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {displayList.map((m, i) => (
-            <div key={m._id} style={{
-              display: 'flex', alignItems: 'center', gap: 14,
-              background: 'var(--bg2)', border: '1px solid var(--border)',
-              borderRadius: 8, padding: '10px 14px'
-            }}>
-              <span style={{
-                color: unratedOnly ? 'var(--text2)' : 'var(--accent)',
-                fontWeight: 700, fontSize: 18, minWidth: 28
-              }}>
-                {unratedOnly ? '—' : `#${i + 1}`}
+      {view === 'mine' ? <MyOrder movies={movies} onChange={handleChange} limit={limit} /> : (
+        <div className="list-stack">
+          {shown.slice(0, limit).map((m, i) => (
+            <Row key={m._id} movie={m} lead={
+              <span style={{ color: view === 'unrated' ? 'var(--text2)' : 'var(--accent)', fontWeight: 700, fontSize: 18, minWidth: 28 }}>
+                {view === 'unrated' ? '—' : `#${i + 1}`}
               </span>
-              {m.poster_url
-                ? <img src={m.poster_url} alt={m.title} style={{ width: 36, height: 54, objectFit: 'cover', borderRadius: 4 }} />
-                : <div style={{ width: 36, height: 54, background: 'var(--bg3)', borderRadius: 4 }} />
-              }
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 600 }}>{m.title}</div>
-                <div style={{ fontSize: 12, color: 'var(--text2)' }}>{m.release_year}</div>
-              </div>
-              {!unratedOnly && (
-                <span style={{ color: 'var(--gold)', fontWeight: 600 }}>{m.rating}</span>
-              )}
-            </div>
+            } />
           ))}
+          {shown.length === 0 && <div className="empty-state">No rated movies yet.</div>}
+        </div>
+      )}
+
+      {longest > limit && (
+        <div style={{ textAlign: 'center', paddingTop: 24 }}>
+          <button onClick={() => setLimit(l => l + SHOWN_AT_ONCE)} className="btn btn-ghost btn-sm">Show more</button>
         </div>
       )}
     </div>

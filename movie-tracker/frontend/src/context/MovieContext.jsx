@@ -1,77 +1,103 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
-import { getMovies, addMovie, updateMovie, deleteMovie } from '../api';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { getMovies, getMovieIndex, addMovie, updateMovie, deleteMovie } from '../api';
+import { mediaKey } from '../lib/media';
 
 const MovieContext = createContext();
 
+const EMPTY_LIST = { movies: [], total: 0, loading: true, loadingMore: false, error: false };
+
 export function MovieProvider({ children }) {
-  const [movies, setMovies] = useState([]);
-  const [allMovies, setAllMovies] = useState([]);
-  const [loading, setLoading] = useState(false);
-  // Pages refetch on every visit; ignore responses from a page the user already left
+  // The page of titles on screen
+  const [list, setList] = useState(EMPTY_LIST);
+  // A few fields about every saved title, for "already added" badges and counts
+  const [index, setIndex] = useState([]);
+  const params = useRef({});
+  // Only the newest request may update the list; older answers belong to a page or filter the user already left
   const latestFetch = useRef(0);
 
-  const refreshAll = useCallback(async () => {
+  const refreshIndex = useCallback(async () => {
     try {
-      setAllMovies(await getMovies({}));
+      setIndex(await getMovieIndex());
     } catch (err) {
       console.error('Could not load your list', err);
     }
   }, []);
 
-  useEffect(() => { refreshAll(); }, [refreshAll]);
+  useEffect(() => { refreshIndex(); }, [refreshIndex]);
 
-  const fetchMovies = useCallback(async (params = {}) => {
+  const fetchMovies = useCallback(async (newParams) => {
     const id = ++latestFetch.current;
-    setLoading(true);
+    params.current = newParams;
+    setList(prev => ({ ...prev, loading: true, loadingMore: false, error: false }));
     try {
-      const data = await getMovies(params);
-      if (id === latestFetch.current) setMovies(data);
+      const { movies, total } = await getMovies(newParams);
+      if (id === latestFetch.current) setList({ ...EMPTY_LIST, movies, total, loading: false });
     } catch (err) {
       console.error('Could not load movies', err);
-    } finally {
-      if (id === latestFetch.current) setLoading(false);
+      if (id === latestFetch.current) setList({ ...EMPTY_LIST, loading: false, error: true });
     }
   }, []);
 
-  // Every add goes through here so both lists (and "already added" badges) stay in sync
+  const reload = useCallback(() => fetchMovies(params.current), [fetchMovies]);
+  const clearList = useCallback(() => { latestFetch.current++; setList(EMPTY_LIST); }, []);
+
+  const loadMore = async () => {
+    if (list.loading || list.loadingMore || list.movies.length >= list.total) return;
+    const id = ++latestFetch.current;
+    setList(prev => ({ ...prev, loadingMore: true, error: false }));
+    try {
+      const { movies, total } = await getMovies({ ...params.current, offset: list.movies.length });
+      if (id !== latestFetch.current) return;
+      setList(prev => {
+        const have = new Set(prev.movies.map(m => m._id));
+        const fresh = movies.filter(m => !have.has(m._id));
+        // An empty page means the list shrank meanwhile (e.g. in another tab); stop asking
+        return { ...prev, movies: [...prev.movies, ...fresh], loadingMore: false,
+          total: fresh.length ? total : prev.movies.length };
+      });
+    } catch (err) {
+      console.error('Could not load more movies', err);
+      if (id === latestFetch.current) setList(prev => ({ ...prev, loadingMore: false, error: true }));
+    }
+  };
+
+  const dropFromList = (id) => setList(prev => prev.movies.some(m => m._id === id)
+    ? { ...prev, movies: prev.movies.filter(m => m._id !== id), total: prev.total - 1 }
+    : prev);
+
+  // Every add goes through here so the "already added" badges stay in sync
   const addEntry = async (movieData) => {
     const movie = await addMovie(movieData);
-    setMovies(prev => [movie, ...prev]);
-    setAllMovies(prev => [movie, ...prev]);
+    setIndex(prev => [...prev, movie]);
     return movie;
   };
 
   const addToWatchlist = (movieData) => addEntry({ ...movieData, status: 'watchlist' });
 
-  const markWatched = async (id, { rating, remarks, rewatch_value, season_ratings, total_seasons, watch_status }) => {
-    const movie = await updateMovie(id, {
-      status: 'watched', rating, remarks, rewatch_value,
-      date_watched: new Date().toISOString(),
-      ...(season_ratings !== undefined && { season_ratings }),
-      ...(total_seasons !== undefined && { total_seasons }),
-      ...(watch_status !== undefined && { watch_status })
-    });
-    setMovies(prev => prev.map(m => m._id === id ? movie : m));
-    setAllMovies(prev => prev.map(m => m._id === id ? movie : m));
+  const editMovie = async (id, changes) => {
+    const movie = await updateMovie(id, changes);
+    setIndex(prev => prev.map(m => m._id === id ? movie : m));
+    // A title that moved to the other list no longer belongs on this page
+    if (params.current.status && movie.status !== params.current.status) dropFromList(id);
+    else setList(prev => ({ ...prev, movies: prev.movies.map(m => m._id === id ? movie : m) }));
     return movie;
   };
 
-  const editMovie = async (id, data) => {
-    const movie = await updateMovie(id, data);
-    setMovies(prev => prev.map(m => m._id === id ? movie : m));
-    setAllMovies(prev => prev.map(m => m._id === id ? movie : m));
-    return movie;
-  };
+  const markWatched = (id, details) =>
+    editMovie(id, { date_watched: new Date().toISOString(), ...details, status: 'watched' });
 
   const removeMovie = async (id) => {
     await deleteMovie(id);
-    setMovies(prev => prev.filter(m => m._id !== id));
-    setAllMovies(prev => prev.filter(m => m._id !== id));
+    setIndex(prev => prev.filter(m => m._id !== id));
+    dropFromList(id);
   };
+
+  const byKey = useMemo(() => new Map(index.map(m => [mediaKey(m), m])), [index]);
+  const findSaved = (movie) => byKey.get(mediaKey(movie));
 
   return (
     <MovieContext.Provider value={{
-      movies, allMovies, loading, fetchMovies, refreshAll,
+      ...list, index, findSaved, refreshIndex, fetchMovies, reload, clearList, loadMore,
       addEntry, addToWatchlist, markWatched, editMovie, removeMovie
     }}>
       {children}
@@ -80,3 +106,23 @@ export function MovieProvider({ children }) {
 }
 
 export const useMovies = () => useContext(MovieContext);
+
+// Loads a list page and reloads it whenever the filters change
+export function useMovieList(filters) {
+  const context = useMovies();
+  const { fetchMovies, clearList } = context;
+  const key = JSON.stringify(filters);
+  const firstLoad = useRef(true);
+
+  // Before the first paint, so the previous page's titles never flash up
+  useLayoutEffect(() => { clearList(); firstLoad.current = true; }, [clearList]);
+
+  useEffect(() => {
+    // Short delay so typing in a filter doesn't send a request per keystroke
+    const timer = setTimeout(() => fetchMovies(JSON.parse(key)), firstLoad.current ? 0 : 300);
+    firstLoad.current = false;
+    return () => clearTimeout(timer);
+  }, [key, fetchMovies]);
+
+  return context;
+}

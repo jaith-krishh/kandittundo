@@ -1,39 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { searchTMDB } from '../api';
 import { useMovies } from '../context/MovieContext';
+import { LANGUAGES, MORE_LANGUAGES, POPULAR_LANGUAGES, languageName } from '../lib/constants';
 import { getCached, setCached } from '../lib/searchCache';
+import Poster from './Poster';
 import SearchPreviewModal from './SearchPreviewModal';
 
-const LANG_LABEL = {
-  en: 'English', ja: 'Japanese', ko: 'Korean', hi: 'Hindi',
-  fr: 'French', es: 'Spanish', de: 'German', zh: 'Chinese',
-  ta: 'Tamil', te: 'Telugu', ml: 'Malayalam', it: 'Italian',
-  pt: 'Portuguese', ru: 'Russian', tr: 'Turkish', th: 'Thai'
-};
-
-// Top 4 pinned, rest alphabetical
-const LANG_OPTIONS = [
-  { code: '', label: 'All Languages' },
-  { code: 'en', label: 'English' },
-  { code: 'ml', label: 'Malayalam' },
-  { code: 'hi', label: 'Hindi' },
-  { code: 'ta', label: 'Tamil' },
-  { code: 'ja', label: 'Japanese' },
-  { code: 'ko', label: 'Korean' },
-  { code: 'te', label: 'Telugu' },
-  { code: 'zh', label: 'Chinese' },
-  { code: 'fr', label: 'French' },
-  { code: 'de', label: 'German' },
-  { code: 'it', label: 'Italian' },
-  { code: 'pt', label: 'Portuguese' },
-  { code: 'ru', label: 'Russian' },
-  { code: 'es', label: 'Spanish' },
-  { code: 'th', label: 'Thai' },
-  { code: 'tr', label: 'Turkish' },
-];
-
-// Pinned languages shown at top always
-const PINNED = ['en', 'ml', 'hi', 'ta'];
+const ALL_LANGUAGES = { code: '', label: 'All Languages' };
+const LANG_OPTIONS = [ALL_LANGUAGES, ...LANGUAGES];
 
 function LangPicker({ lang, setLang }) {
   const [open, setOpen] = useState(false);
@@ -52,10 +26,7 @@ function LangPicker({ lang, setLang }) {
     else setSearch('');
   }, [open]);
 
-  const selected = LANG_OPTIONS.find(l => l.code === lang) || LANG_OPTIONS[0];
-
-  const pinned = LANG_OPTIONS.filter(l => PINNED.includes(l.code));
-  const rest = LANG_OPTIONS.filter(l => l.code !== '' && !PINNED.includes(l.code));
+  const selected = LANG_OPTIONS.find(l => l.code === lang) || ALL_LANGUAGES;
 
   const filtered = search.trim()
     ? LANG_OPTIONS.filter(l => l.label.toLowerCase().includes(search.toLowerCase()))
@@ -118,13 +89,13 @@ function LangPicker({ lang, setLang }) {
             ) : (
               <>
                 {/* All Languages */}
-                <LangOption l={LANG_OPTIONS[0]} active={lang === ''} onClick={() => pick('')} />
+                <LangOption l={ALL_LANGUAGES} active={lang === ''} onClick={() => pick('')} />
                 {/* Pinned divider */}
                 <div style={{ padding: '4px 12px', fontSize: 10, color: 'var(--text2)',
                   textTransform: 'uppercase', letterSpacing: '0.06em', background: 'var(--bg3)' }}>
                   Popular
                 </div>
-                {pinned.map(l => (
+                {POPULAR_LANGUAGES.map(l => (
                   <LangOption key={l.code} l={l} active={lang === l.code} onClick={() => pick(l.code)} />
                 ))}
                 {/* Rest */}
@@ -132,7 +103,7 @@ function LangPicker({ lang, setLang }) {
                   textTransform: 'uppercase', letterSpacing: '0.06em', background: 'var(--bg3)' }}>
                   More
                 </div>
-                {rest.map(l => (
+                {MORE_LANGUAGES.map(l => (
                   <LangOption key={l.code} l={l} active={lang === l.code} onClick={() => pick(l.code)} />
                 ))}
               </>
@@ -172,7 +143,7 @@ export default function SearchBar() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(null);
-  const { fetchMovies } = useMovies();
+  const { reload } = useMovies();
   const timer = useRef(null);
   const latestSearch = useRef(0);
   const ref = useRef(null);
@@ -219,7 +190,7 @@ export default function SearchBar() {
   const handleAdded = () => {
     setQuery('');
     setResults([]);
-    fetchMovies({ status: 'watchlist' });
+    reload();
   };
 
   const titleCounts = results.reduce((acc, m) => {
@@ -284,13 +255,7 @@ export default function SearchBar() {
                 onMouseEnter={e => e.currentTarget.style.background = 'var(--bg3)'}
                 onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
               >
-                {m.poster_url
-                  ? <img src={m.poster_url} alt={m.title} loading="lazy"
-                      style={{ width: 36, height: 54, objectFit: 'cover', borderRadius: 4, flexShrink: 0 }} />
-                  : <div style={{ width: 36, height: 54, background: 'var(--bg3)', borderRadius: 4,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                      color: 'var(--text2)', fontSize: 11 }}>?</div>
-                }
+                <Poster movie={m} width={36} height={54} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <span style={{ fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -299,7 +264,7 @@ export default function SearchBar() {
                     {titleCounts[m.title] > 1 && m.original_language && (
                       <span style={{ fontSize: 10, background: 'var(--bg3)', color: 'var(--text2)',
                         padding: '1px 5px', borderRadius: 3, flexShrink: 0 }}>
-                        {LANG_LABEL[m.original_language] || m.original_language.toUpperCase()}
+                        {languageName(m.original_language)}
                       </span>
                     )}
                   </div>
@@ -308,11 +273,7 @@ export default function SearchBar() {
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
-                  <span style={{
-                    fontSize: 10, fontWeight: 600, padding: '2px 6px', borderRadius: 3,
-                    background: m.media_type === 'tv' ? '#1a3a5c' : '#3a1a1a',
-                    color: m.media_type === 'tv' ? '#4fc3f7' : 'var(--accent)'
-                  }}>
+                  <span className={m.media_type === 'tv' ? 'tag-tv' : 'tag-film'}>
                     {m.media_type === 'tv' ? 'TV' : 'FILM'}
                   </span>
                 </div>

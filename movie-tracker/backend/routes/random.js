@@ -1,12 +1,13 @@
 const express = require('express');
-const axios = require('axios');
 const requireAuth = require('../middleware/auth');
 const { str } = require('../lib/http');
-const { TMDB_BASE, toEntry } = require('../lib/tmdb');
+const { toEntry } = require('../lib/tmdb');
+const { tmdbGet } = require('../lib/tmdbClient');
+const { perUser } = require('../lib/limits');
 
 const router = express.Router();
 router.use(requireAuth);
-const API_KEY = process.env.TMDB_API_KEY;
+router.use(perUser(200, 'That was a lot of picks! Please try again in a few minutes'));
 
 // Genre ID map for discover (movies)
 const MOVIE_GENRE_IDS = {
@@ -44,7 +45,6 @@ router.get('/', async (req, res) => {
   const maxRating = toNumber(req.query.maxRating);
 
   const params = {
-    api_key: API_KEY,
     sort_by: 'popularity.desc',
     'vote_count.gte': 50,
     page: 1
@@ -57,7 +57,7 @@ router.get('/', async (req, res) => {
   const genres = str(req.query.genres).split(',').map(g => g.trim()).filter(Boolean);
   if (genres.length) {
     const map = isTV ? TV_GENRE_IDS : MOVIE_GENRE_IDS;
-    const unsupported = genres.filter(g => !map[g]);
+    const unsupported = genres.filter(g => !Object.hasOwn(map, g) || !map[g]);
     if (unsupported.length) {
       return res.status(400).json({ error: `TMDB has no ${isTV ? 'TV ' : ''}genre for: ${unsupported.join(', ')}` });
     }
@@ -67,9 +67,7 @@ router.get('/', async (req, res) => {
 
   try {
     // First call to get total pages
-    const { data: first } = await axios.get(`${TMDB_BASE}/discover/${type}`, {
-      params, timeout: 8000
-    });
+    const first = await tmdbGet(`/discover/${type}`, params);
 
     if (!first.results?.length) {
       return res.status(404).json({ error: `No ${noun} found with these filters. Try broadening your search.` });
@@ -81,9 +79,7 @@ router.get('/', async (req, res) => {
 
     let pool = first.results;
     if (randomPage > 1) {
-      const { data: pageData } = await axios.get(`${TMDB_BASE}/discover/${type}`, {
-        params: { ...params, page: randomPage }, timeout: 8000
-      });
+      const pageData = await tmdbGet(`/discover/${type}`, { ...params, page: randomPage });
       if (pageData.results?.length) pool = pageData.results;
     }
 

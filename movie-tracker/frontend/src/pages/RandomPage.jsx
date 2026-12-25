@@ -1,31 +1,11 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { getRandomMovie, errorMessage } from '../api';
 import { useMovies } from '../context/MovieContext';
-import { sameTitle } from '../lib/media';
-
-const GENRES = [
-  'Action','Adventure','Animation','Comedy','Crime','Documentary',
-  'Drama','Family','Fantasy','History','Horror','Music','Mystery',
-  'Romance','Sci-Fi','Thriller','War','Western'
-];
-
-const LANGUAGES = [
-  { code: 'en', label: 'English' },
-  { code: 'ja', label: 'Japanese' },
-  { code: 'ko', label: 'Korean' },
-  { code: 'hi', label: 'Hindi' },
-  { code: 'fr', label: 'French' },
-  { code: 'es', label: 'Spanish' },
-  { code: 'de', label: 'German' },
-  { code: 'zh', label: 'Chinese' },
-  { code: 'ta', label: 'Tamil' },
-  { code: 'it', label: 'Italian' },
-  { code: 'pt', label: 'Portuguese' },
-  { code: 'tr', label: 'Turkish' },
-];
+import ToggleGroup from '../components/ToggleGroup';
+import { GENRES, LANGUAGES } from '../lib/constants';
 
 export default function RandomPage() {
-  const { allMovies, addEntry, addToWatchlist } = useMovies();
+  const { findSaved, addEntry, addToWatchlist } = useMovies();
 
   // Filters
   const [selectedGenres, setSelectedGenres] = useState([]);
@@ -63,7 +43,7 @@ export default function RandomPage() {
     }
   };
 
-  const existing = result ? allMovies.find(m => sameTitle(m, result)) : null;
+  const existing = result ? findSaved(result) : null;
 
   const handleAdd = async (status) => {
     setError('');
@@ -89,19 +69,8 @@ export default function RandomPage() {
         borderRadius: 10, padding: 20, marginBottom: 24
       }}>
         {/* Media type toggle */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
-          {['movie', 'tv'].map(t => (
-            <button key={t} onClick={() => setMediaType(t)}
-              className="btn btn-ghost btn-sm"
-              style={{
-                background: mediaType === t ? 'var(--accent)' : 'transparent',
-                color: mediaType === t ? '#fff' : 'var(--text2)',
-                borderColor: mediaType === t ? 'var(--accent)' : 'var(--border)',
-                fontWeight: 600, textTransform: 'capitalize'
-              }}>
-              {t === 'tv' ? 'TV Show' : 'Movie'}
-            </button>
-          ))}
+        <div style={{ marginBottom: 20 }}>
+          <ToggleGroup label="Type" options={[['movie', 'Movie'], ['tv', 'TV Show']]} value={mediaType} onChange={setMediaType} />
         </div>
 
         {/* Genres */}
@@ -111,13 +80,8 @@ export default function RandomPage() {
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {GENRES.map(g => (
-              <button key={g} onClick={() => toggleGenre(g)}
-                className="btn btn-ghost btn-sm"
-                style={{
-                  color: selectedGenres.includes(g) ? 'var(--accent)' : 'var(--text2)',
-                  borderColor: selectedGenres.includes(g) ? 'var(--accent)' : 'var(--border)',
-                  background: selectedGenres.includes(g) ? 'rgba(229,9,20,0.1)' : 'transparent'
-                }}>
+              <button key={g} onClick={() => toggleGenre(g)} aria-pressed={selectedGenres.includes(g)}
+                className={`btn btn-ghost btn-sm ${selectedGenres.includes(g) ? 'is-picked' : ''}`}>
                 {g}
               </button>
             ))}
@@ -126,39 +90,24 @@ export default function RandomPage() {
 
         {/* Language + Rating row */}
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <label className="section-label">
             Language
-            <select value={language} onChange={e => setLanguage(e.target.value)}
-              style={{
-                display: 'block', marginTop: 6, padding: '7px 10px',
-                background: 'var(--bg3)', border: '1px solid var(--border)',
-                borderRadius: 6, color: language ? 'var(--text)' : 'var(--text2)', fontSize: 13, minWidth: 140
-              }}>
+            <select value={language} onChange={e => setLanguage(e.target.value)} className="input" style={{ marginTop: 6, minWidth: 140 }}>
               <option value="">Any</option>
               {LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
             </select>
           </label>
 
-          <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <label className="section-label">
             Min Rating
             <input type="number" min="0" max="10" step="0.5" value={minRating}
-              onChange={e => setMinRating(e.target.value)} placeholder="0"
-              style={{
-                display: 'block', marginTop: 6, width: 80, padding: '7px 10px',
-                background: 'var(--bg3)', border: '1px solid var(--border)',
-                borderRadius: 6, color: 'var(--text)', fontSize: 13
-              }} />
+              onChange={e => setMinRating(e.target.value)} placeholder="0" className="input" style={{ marginTop: 6, width: 80 }} />
           </label>
 
-          <label style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <label className="section-label">
             Max Rating
             <input type="number" min="0" max="10" step="0.5" value={maxRating}
-              onChange={e => setMaxRating(e.target.value)} placeholder="10"
-              style={{
-                display: 'block', marginTop: 6, width: 80, padding: '7px 10px',
-                background: 'var(--bg3)', border: '1px solid var(--border)',
-                borderRadius: 6, color: 'var(--text)', fontSize: 13
-              }} />
+              onChange={e => setMaxRating(e.target.value)} placeholder="10" className="input" style={{ marginTop: 6, width: 80 }} />
           </label>
 
           {/* Clear filters */}
@@ -268,23 +217,9 @@ export default function RandomPage() {
 
               {/* Actions */}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                {existing ? (
-                  <span style={{
-                    fontSize: 12, fontWeight: 600, padding: '5px 12px', borderRadius: 20,
-                    background: existing.status === 'watched' ? '#1a3a1a' : '#1a2a3a',
-                    border: `1px solid ${existing.status === 'watched' ? '#4caf50' : '#4fc3f7'}`,
-                    color: existing.status === 'watched' ? '#4caf50' : '#4fc3f7'
-                  }}>
-                    {existing.status === 'watched' ? '✓ Watched' : '✓ On Watchlist'}
-                  </span>
-                ) : addStatus ? (
-                  <span style={{
-                    fontSize: 12, fontWeight: 600, padding: '5px 12px', borderRadius: 20,
-                    background: addStatus === 'watched' ? '#1a3a1a' : '#1a2a3a',
-                    border: `1px solid ${addStatus === 'watched' ? '#4caf50' : '#4fc3f7'}`,
-                    color: addStatus === 'watched' ? '#4caf50' : '#4fc3f7'
-                  }}>
-                    {addStatus === 'watched' ? '✓ Added to Watched' : '✓ Added to Watchlist'}
+                {existing || addStatus ? (
+                  <span className={`pill pill-${existing?.status || addStatus}`}>
+                    {(existing?.status || addStatus) === 'watched' ? '✓ Watched' : '✓ On Watchlist'}
                   </span>
                 ) : (
                   <>

@@ -1,9 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import SettingsModal from './SettingsModal';
 import PublicProfileModal from './PublicProfileModal';
-
-import { createPortal } from 'react-dom';
+import Avatar from './Avatar';
+import Overlay from './Overlay';
 
 const NAV = [
   { id: 'watchlist', label: 'Watchlist' },
@@ -20,19 +20,19 @@ function SearchUserModal({ onClose, onSearch }) {
   const handleGo = () => {
     if (username.trim()) onSearch(username.trim().replace(/^@/, ''));
   };
-  if (typeof document === 'undefined') return null;
-  return createPortal(
-    <div style={{ position: 'fixed', inset: 0, zIndex: 999999, background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>
-      <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 16, padding: 24, width: '100%', maxWidth: 400 }} onClick={e => e.stopPropagation()}>
+  return (
+    <Overlay onClose={onClose}>
+      <div className="panel-dialog" style={{ padding: 24, maxWidth: 400 }}>
         <h3 style={{ marginBottom: 16, fontSize: 18 }}>Search User</h3>
-        <p style={{ color: 'var(--text2)', fontSize: 14, marginBottom: 16 }}>Enter a username to view their public profile.</p>
-        <input autoFocus value={username} onChange={e => setUsername(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleGo()} placeholder="Username..." style={{ width: '100%', padding: '12px 16px', background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)', marginBottom: 16, outline: 'none' }} />
+        <p className="muted" style={{ fontSize: 14, marginBottom: 16 }}>Enter a username to view their public profile.</p>
+        <input autoFocus value={username} onChange={e => setUsername(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleGo()}
+          placeholder="Username..." aria-label="Username" className="input" style={{ marginBottom: 16 }} />
         <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
           <button onClick={onClose} className="btn btn-ghost">Cancel</button>
           <button onClick={handleGo} className="btn btn-primary" disabled={!username.trim()}>Search</button>
         </div>
       </div>
-    </div>, document.body
+    </Overlay>
   );
 }
 
@@ -60,14 +60,7 @@ function ProfileDropdown({ user, logout, onOpenSettings, onOpenSearch }) {
         onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--accent)'}
         onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border)'}
       >
-        {user.avatar
-          ? <img src={user.avatar} alt={user.displayName} style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover' }} />
-          : <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--accent)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 13, fontWeight: 700, color: '#fff', flexShrink: 0 }}>
-              {user.displayName?.[0]?.toUpperCase() || '?'}
-            </div>
-        }
+        <Avatar user={user} size={28} />
         <span style={{ fontSize: 13, color: 'var(--text)', fontWeight: 500 }}>{user.displayName}</span>
         <svg width="10" height="10" viewBox="0 0 10 10" style={{ marginLeft: 2, opacity: 0.5 }}>
           <path d="M1 3l4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
@@ -83,48 +76,22 @@ function ProfileDropdown({ user, logout, onOpenSettings, onOpenSearch }) {
         }}>
           {/* Avatar and Info */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 8px 16px', borderBottom: '1px solid var(--border)', marginBottom: 8 }}>
-            {user.avatar
-              ? <img src={user.avatar} alt={user.displayName} style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }} />
-              : <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 700, color: '#fff' }}>
-                  {user.displayName?.[0]?.toUpperCase() || '?'}
-                </div>
-            }
+            <Avatar user={user} size={40} />
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               <span style={{ fontSize: 14, color: 'var(--text)', fontWeight: 500 }}>{user.displayName}</span>
               <span style={{ fontSize: 12, color: 'var(--text2)' }}>{user.email || user.username}</span>
             </div>
           </div>
 
-          <button onClick={() => { setOpen(false); onOpenSearch(); }}
-            style={{
-              width: '100%', background: 'none', border: 'none', textAlign: 'left',
-              borderRadius: 6, color: 'var(--text)', padding: '10px 12px', fontSize: 13,
-              cursor: 'pointer', transition: 'background 0.2s'
-            }}
-            onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'none'}>
+          <button onClick={() => { setOpen(false); onOpenSearch(); }} className="menu-item">
             Search User
           </button>
 
-          <button onClick={() => { setOpen(false); onOpenSettings(); }}
-            style={{
-              width: '100%', background: 'none', border: 'none', textAlign: 'left',
-              borderRadius: 6, color: 'var(--text)', padding: '10px 12px', fontSize: 13,
-              cursor: 'pointer', transition: 'background 0.2s'
-            }}
-            onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'none'}>
+          <button onClick={() => { setOpen(false); onOpenSettings(); }} className="menu-item">
             Settings
           </button>
           
-          <button onClick={() => { setOpen(false); logout(); }}
-            style={{
-              width: '100%', background: 'none', border: 'none', textAlign: 'left',
-              borderRadius: 6, color: 'var(--text)', padding: '10px 12px', fontSize: 13,
-              cursor: 'pointer', transition: 'background 0.2s', marginTop: 2
-            }}
-            onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'none'}>
+          <button onClick={() => { setOpen(false); logout(); }} className="menu-item">
             Logout
           </button>
         </div>
@@ -175,7 +142,7 @@ export default function Navbar({ page, setPage }) {
           </div>
         )}
 
-        <button onClick={() => setOpen(!open)} id="hamburger"
+        <button onClick={() => setOpen(!open)} id="hamburger" aria-label="Menu" aria-expanded={open}
           style={{ display: 'none', background: 'none', border: 'none', color: 'var(--text)', fontSize: 20, cursor: 'pointer', marginLeft: 'auto' }}>
           {open ? '✕' : '☰'}
         </button>
@@ -196,28 +163,16 @@ export default function Navbar({ page, setPage }) {
           ))}
           {user && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 16 }}>
-              {user.avatar
-                ? <img src={user.avatar} alt={user.displayName} style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover' }} />
-                : <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--accent)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 700, color: '#fff' }}>
-                    {user.displayName?.[0]?.toUpperCase() || '?'}
-                  </div>
-              }
+              <Avatar user={user} size={32} />
               <span style={{ color: 'var(--text)', fontSize: 14, flex: 1 }}>{user.displayName}</span>
-              <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
-                <button onClick={() => { setOpen(false); setSearchOpen(true); }}
-                  style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 6,
-                    color: 'var(--text2)', padding: '6px 12px', fontSize: 13, cursor: 'pointer', marginBottom: 8, textAlign: 'left' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <button onClick={() => { setOpen(false); setSearchOpen(true); }} className="btn btn-ghost btn-sm">
                   Search User
                 </button>
-                <button onClick={() => { setOpen(false); setSettingsOpen(true); }}
-                  style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 6,
-                    color: 'var(--text2)', padding: '6px 12px', fontSize: 13, cursor: 'pointer', marginBottom: 8 }}>
+                <button onClick={() => { setOpen(false); setSettingsOpen(true); }} className="btn btn-ghost btn-sm">
                   Settings
                 </button>
-                <button onClick={() => { setOpen(false); logout(); }}
-                  style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 6,
-                    color: 'var(--text2)', padding: '6px 12px', fontSize: 13, cursor: 'pointer' }}>
+                <button onClick={() => { setOpen(false); logout(); }} className="btn btn-ghost btn-sm">
                   Logout
                 </button>
               </div>

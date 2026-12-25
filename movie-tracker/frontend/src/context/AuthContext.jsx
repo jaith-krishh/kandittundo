@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 import { getMe, logoutUser } from '../api';
+import { clearSearchCache } from '../lib/searchCache';
 
 const AuthContext = createContext();
 
@@ -22,6 +23,8 @@ export function AuthProvider({ children }) {
     } finally {
       // Always leave the signed-in UI, even if the server call failed (e.g. after account deletion)
       setUser(null);
+      // Don't leave search history behind on a shared computer
+      clearSearchCache();
     }
   };
 

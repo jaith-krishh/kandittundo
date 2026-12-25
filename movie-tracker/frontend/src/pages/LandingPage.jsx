@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import VantaBackground from '../components/VantaBackground';
+import { useEffect, useRef, useState } from 'react';
+import DotsBackground from '../components/DotsBackground';
+import ContactLinks from '../components/ContactLinks';
 import { GOOGLE_LOGIN_URL } from '../api';
 
 const FEATURES = [
@@ -115,15 +116,16 @@ export default function LandingPage() {
   useEffect(() => {
     const el = heroRef.current;
     if (!el) return;
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       el.style.opacity = '1';
       el.style.transform = 'translateY(0)';
     }, 100);
+    return () => clearTimeout(timer);
   }, []);
 
   return (
     <div style={{ minHeight: '100vh', color: 'var(--text)' }}>
-      <VantaBackground />
+      <DotsBackground />
 
       {/* Hero */}
       <header style={{
@@ -368,88 +370,7 @@ export default function LandingPage() {
             {activeModal === 'contact' && (
               <>
                 <h2 style={{ marginBottom: 20, fontSize: 24, fontWeight: 600 }}>Contact Us</h2>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <a href="mailto:jaithkrishh@gmail.com" style={{
-                    display: 'flex', alignItems: 'center', gap: 16, padding: '18px 24px',
-                    background: 'rgba(20,20,20,0.6)', borderRadius: 14,
-                    color: 'var(--text)', textDecoration: 'none', border: '1px solid var(--border)',
-                    transition: 'all 0.2s ease', position: 'relative', overflow: 'hidden'
-                  }}
-                    onMouseEnter={e => {
-                      e.currentTarget.style.background = 'rgba(255,255,255,0.06)';
-                      e.currentTarget.style.borderColor = '#4a4a4a';
-                      e.currentTarget.style.transform = 'translateY(-2px)';
-                      e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.3)';
-                    }}
-                    onMouseLeave={e => {
-                      e.currentTarget.style.background = 'rgba(20,20,20,0.6)';
-                      e.currentTarget.style.borderColor = 'var(--border)';
-                      e.currentTarget.style.transform = 'translateY(0)';
-                      e.currentTarget.style.boxShadow = 'none';
-                    }}>
-                    <div style={{ color: 'var(--text2)', display: 'flex' }}>
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 2 }}>Email</span>
-                      <span style={{ fontSize: 15, fontWeight: 500 }}>jaithkrishh@gmail.com</span>
-                    </div>
-                  </a>
-
-                  <a href="tel:+918547710078" style={{
-                    display: 'flex', alignItems: 'center', gap: 16, padding: '18px 24px',
-                    background: 'rgba(20,20,20,0.6)', borderRadius: 14,
-                    color: 'var(--text)', textDecoration: 'none', border: '1px solid var(--border)',
-                    transition: 'all 0.2s ease'
-                  }}
-                    onMouseEnter={e => {
-                      e.currentTarget.style.background = 'rgba(255,255,255,0.06)';
-                      e.currentTarget.style.borderColor = '#4a4a4a';
-                      e.currentTarget.style.transform = 'translateY(-2px)';
-                      e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.3)';
-                    }}
-                    onMouseLeave={e => {
-                      e.currentTarget.style.background = 'rgba(20,20,20,0.6)';
-                      e.currentTarget.style.borderColor = 'var(--border)';
-                      e.currentTarget.style.transform = 'translateY(0)';
-                      e.currentTarget.style.boxShadow = 'none';
-                    }}>
-                    <div style={{ color: 'var(--text2)', display: 'flex' }}>
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 2 }}>Phone</span>
-                      <span style={{ fontSize: 15, fontWeight: 500 }}>+91 8547710078</span>
-                    </div>
-                  </a>
-
-                  <a href="https://www.linkedin.com/in/jaith-krishna-446a66325" target="_blank" rel="noopener noreferrer" style={{
-                    display: 'flex', alignItems: 'center', gap: 16, padding: '18px 24px',
-                    background: 'rgba(20,20,20,0.6)', borderRadius: 14,
-                    color: 'var(--text)', textDecoration: 'none', border: '1px solid var(--border)',
-                    transition: 'all 0.2s ease'
-                  }}
-                    onMouseEnter={e => {
-                      e.currentTarget.style.background = 'rgba(255,255,255,0.06)';
-                      e.currentTarget.style.borderColor = '#4a4a4a';
-                      e.currentTarget.style.transform = 'translateY(-2px)';
-                      e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.3)';
-                    }}
-                    onMouseLeave={e => {
-                      e.currentTarget.style.background = 'rgba(20,20,20,0.6)';
-                      e.currentTarget.style.borderColor = 'var(--border)';
-                      e.currentTarget.style.transform = 'translateY(0)';
-                      e.currentTarget.style.boxShadow = 'none';
-                    }}>
-                    <div style={{ color: 'var(--text2)', display: 'flex' }}>
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle></svg>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontSize: 13, color: 'var(--text2)', marginBottom: 2 }}>LinkedIn</span>
-                      <span style={{ fontSize: 15, fontWeight: 500 }}>View Profile</span>
-                    </div>
-                  </a>
-                </div>
+                <ContactLinks />
               </>
             )}
           </div>

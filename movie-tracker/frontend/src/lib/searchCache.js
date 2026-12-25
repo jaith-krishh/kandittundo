@@ -30,3 +30,8 @@ export function setCached(query, data) {
     .slice(0, MAX_ENTRIES - 1);
   save({ ...Object.fromEntries(kept), [query.toLowerCase()]: { data, ts: now } });
 }
+
+export function clearSearchCache() {
+  try { localStorage.removeItem(STORAGE_KEY); }
+  catch { /* storage blocked — nothing was saved either */ }
+}

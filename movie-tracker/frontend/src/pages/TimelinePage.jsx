@@ -1,58 +1,36 @@
-import React, { useEffect } from 'react';
-import { useMovies } from '../context/MovieContext';
+import { useMovieList } from '../context/MovieContext';
+import ListStatus from '../components/ListStatus';
+import Poster from '../components/Poster';
+
+const FILTERS = { status: 'watched', sortBy: 'date_watched', sortOrder: 'desc' };
+const monthOf = (date) => new Date(date).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+const dayOf = (date) => new Date(date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
 export default function TimelinePage() {
-  const { movies, fetchMovies, loading } = useMovies();
+  const { movies } = useMovieList(FILTERS);
 
-  useEffect(() => { fetchMovies({ status: 'watched', sortBy: 'date_watched', sortOrder: 'desc' }); }, []);
-
-  const watched = movies.filter(m => m.status === 'watched' && m.date_watched);
-
-  // Group by month
-  const grouped = watched.reduce((acc, m) => {
-    const key = new Date(m.date_watched).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-    if (!acc[key]) acc[key] = [];
-    acc[key].push(m);
-    return acc;
-  }, {});
-
-  if (loading) return <p style={{ color: 'var(--text2)' }}>Loading...</p>;
-
-  if (watched.length === 0) return (
-    <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text2)' }}>
-      <p>No watched movies yet.</p>
-    </div>
-  );
+  const months = {};
+  for (const m of movies) {
+    if (m.date_watched) (months[monthOf(m.date_watched)] ??= []).push(m);
+  }
 
   return (
     <div>
-      <h1 style={{ fontSize: 22, fontWeight: 700, marginBottom: 24 }}>Timeline</h1>
-      {Object.entries(grouped).map(([month, films]) => (
+      <h1 className="page-title" style={{ marginBottom: 24 }}>Timeline</h1>
+      {Object.entries(months).map(([month, films]) => (
         <div key={month} style={{ marginBottom: 32 }}>
           <div style={{
             fontSize: 14, fontWeight: 600, color: 'var(--accent)',
             marginBottom: 12, paddingBottom: 8, borderBottom: '1px solid var(--border)'
           }}>{month}</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="list-stack">
             {films.map(m => (
-              <div key={m._id} style={{
-                display: 'flex', gap: 14, alignItems: 'center',
-                background: 'var(--bg2)', border: '1px solid var(--border)',
-                borderRadius: 8, padding: '12px 16px'
-              }}>
-                <div style={{
-                  width: 3, alignSelf: 'stretch', background: 'var(--accent)',
-                  borderRadius: 2, flexShrink: 0
-                }} />
-                {m.poster_url
-                  ? <img src={m.poster_url} alt={m.title} style={{ width: 40, height: 60, objectFit: 'cover', borderRadius: 4 }} />
-                  : <div style={{ width: 40, height: 60, background: 'var(--bg3)', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>?</div>
-                }
-                <div style={{ flex: 1 }}>
+              <div key={m._id} className="list-row">
+                <div style={{ width: 3, alignSelf: 'stretch', background: 'var(--accent)', borderRadius: 2, flexShrink: 0 }} />
+                <Poster movie={m} width={40} height={60} />
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600 }}>{m.title}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text2)', marginTop: 2 }}>
-                    {new Date(m.date_watched).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-                  </div>
+                  <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{dayOf(m.date_watched)}</div>
                   {m.genres.length > 0 && (
                     <div style={{ display: 'flex', gap: 4, marginTop: 6, flexWrap: 'wrap' }}>
                       {m.genres.slice(0, 3).map(g => <span key={g} className="badge">{g}</span>)}
@@ -61,13 +39,14 @@ export default function TimelinePage() {
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   {m.rating != null && <div style={{ color: 'var(--gold)', fontWeight: 700 }}>{m.rating}</div>}
-                  {m.rewatch_value && <div style={{ fontSize: 11, color: 'var(--text2)', marginTop: 4 }}>Rewatch: {m.rewatch_value}</div>}
+                  {m.rewatch_value && <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>Rewatch: {m.rewatch_value}</div>}
                 </div>
               </div>
             ))}
           </div>
         </div>
       ))}
+      <ListStatus empty="No watched movies yet." />
     </div>
   );
 }

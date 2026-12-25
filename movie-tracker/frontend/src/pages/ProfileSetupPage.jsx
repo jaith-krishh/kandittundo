@@ -1,31 +1,14 @@
-import React, { useState, useRef, useCallback } from 'react';
-import { setupProfile, checkUsername } from '../api';
+import { useState, useRef, useCallback } from 'react';
+import { setupProfile, checkUsername, errorMessage } from '../api';
 import { resizeImage } from '../lib/resizeImage';
 import { useAuth } from '../context/AuthContext';
-import VantaBackground from '../components/VantaBackground';
-
-const inputStyle = {
-  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif',
-  fontWeight: 500,
-  fontSize: 14,
-  color: '#fff',
-  backgroundColor: 'rgb(28,28,30)',
-  boxShadow: '0 0 6px rgba(0,0,0,0.5), 0 0 0 2px transparent',
-  borderRadius: 6,
-  border: 'none',
-  outline: 'none',
-  padding: '10px 12px',
-  width: '100%',
-  boxSizing: 'border-box',
-  transition: 'box-shadow 0.4s',
-};
+import DotsBackground from '../components/DotsBackground';
 
 export default function ProfileSetupPage() {
   const { setUser } = useAuth();
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [avatar, setAvatar] = useState(null);
-  const [avatarPreview, setAvatarPreview] = useState(null);
   const [usernameStatus, setUsernameStatus] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -38,9 +21,7 @@ export default function ProfileSetupPage() {
     e.target.value = ''; // allow picking the same file again
     if (!file) return;
     try {
-      const resized = await resizeImage(file);
-      setAvatar(resized);
-      setAvatarPreview(resized);
+      setAvatar(await resizeImage(file));
       setError('');
     } catch (err) {
       setError(err.message);
@@ -75,7 +56,7 @@ export default function ProfileSetupPage() {
       const user = await setupProfile({ username, displayName, avatar });
       setUser(user);
     } catch (err) {
-      setError(err.response?.data?.error || 'Something went wrong');
+      setError(errorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -86,7 +67,7 @@ export default function ProfileSetupPage() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <VantaBackground />
+      <DotsBackground />
       <div style={{
         position: 'relative', zIndex: 1,
         background: 'rgba(10,10,10,0.85)',
@@ -115,8 +96,8 @@ export default function ProfileSetupPage() {
                 display: 'flex', alignItems: 'center', justifyContent: 'center'
               }}
             >
-              {avatarPreview
-                ? <img src={avatarPreview} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              {avatar
+                ? <img src={avatar} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 : <span style={{ color: 'var(--text2)', fontSize: 12, textAlign: 'center', padding: 8 }}>Upload photo</span>
               }
             </div>
@@ -128,13 +109,9 @@ export default function ProfileSetupPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <label style={{ color: 'var(--text2)', fontSize: 13 }}>Username</label>
             <input
-              style={inputStyle}
+              className="input"
               value={username}
               onChange={e => handleUsernameChange(e.target.value)}
-              onMouseEnter={e => e.target.style.boxShadow = '0 0 0 2px rgba(135,207,235,0.186)'}
-              onMouseLeave={e => e.target.style.boxShadow = document.activeElement === e.target ? '0 0 0 2px skyblue' : '0 0 6px rgba(0,0,0,0.5), 0 0 0 2px transparent'}
-              onFocus={e => e.target.style.boxShadow = '0 0 0 2px skyblue'}
-              onBlur={e => e.target.style.boxShadow = '0 0 6px rgba(0,0,0,0.5), 0 0 0 2px transparent'}
               placeholder="e.g. alex13"
               maxLength={20}
             />
@@ -147,13 +124,9 @@ export default function ProfileSetupPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <label style={{ color: 'var(--text2)', fontSize: 13 }}>Display name</label>
             <input
-              style={inputStyle}
+              className="input"
               value={displayName}
               onChange={e => setDisplayName(e.target.value)}
-              onMouseEnter={e => e.target.style.boxShadow = '0 0 0 2px rgba(135,207,235,0.186)'}
-              onMouseLeave={e => e.target.style.boxShadow = document.activeElement === e.target ? '0 0 0 2px skyblue' : '0 0 6px rgba(0,0,0,0.5), 0 0 0 2px transparent'}
-              onFocus={e => e.target.style.boxShadow = '0 0 0 2px skyblue'}
-              onBlur={e => e.target.style.boxShadow = '0 0 6px rgba(0,0,0,0.5), 0 0 0 2px transparent'}
               placeholder="e.g. Alex"
               maxLength={40}
             />

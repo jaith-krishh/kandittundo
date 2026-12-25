@@ -1,98 +1,47 @@
-import React, { useEffect, useState } from 'react';
-import { useMovies } from '../context/MovieContext';
-import MovieCard from '../components/MovieCard';
-import MovieModal from '../components/MovieModal';
+import { useState } from 'react';
+import { useMovieList } from '../context/MovieContext';
+import MovieGrid from '../components/MovieGrid';
+import ToggleGroup, { MEDIA_TYPES } from '../components/ToggleGroup';
 
 export default function WatchlistPage() {
-  const { movies, fetchMovies, loading, removeMovie } = useMovies();
-  const [selected, setSelected] = useState(null);
-  const [filter, setFilter] = useState('all'); // 'all' | 'ongoing'
+  const [ongoingOnly, setOngoingOnly] = useState(false);
   const [mediaType, setMediaType] = useState('all');
+  const { total, index } = useMovieList({
+    status: 'watchlist',
+    ...(mediaType !== 'all' && { mediaType }),
+    ...(ongoingOnly && { watchStatus: 'ongoing' })
+  });
 
-  useEffect(() => { fetchMovies({ status: 'watchlist' }); }, []);
-
-  const allWatchlist = movies.filter(m => m.status === 'watchlist')
-    .filter(m => mediaType === 'all' || m.media_type === mediaType);
-  const ongoingCount = allWatchlist.filter(m => m.watch_status === 'ongoing').length;
-  const watchlist = filter === 'ongoing'
-    ? allWatchlist.filter(m => m.watch_status === 'ongoing')
-    : allWatchlist;
+  const ongoingCount = index.filter(m => m.status === 'watchlist' && m.watch_status === 'ongoing'
+    && (mediaType === 'all' || m.media_type === mediaType)).length;
 
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700 }}>
-          Watchlist <span style={{ color: 'var(--text2)', fontSize: 16 }}>({watchlist.length})</span>
-        </h1>
-        {/* Media type toggle */}
-        <div style={{ display: 'flex', gap: 4 }}>
-          {[['all', 'All'], ['movie', 'Films'], ['tv', 'TV']].map(([val, label]) => (
-            <button key={val} onClick={() => setMediaType(val)}
-              className="btn btn-ghost btn-sm"
-              style={{
-                background: mediaType === val ? 'var(--accent)' : 'transparent',
-                color: mediaType === val ? '#fff' : 'var(--text2)',
-                borderColor: mediaType === val ? 'var(--accent)' : 'var(--border)',
-              }}>
-              {label}
-            </button>
-          ))}
-        </div>
-        {ongoingCount > 0 && (
-          <button
-            onClick={() => setFilter(f => f === 'ongoing' ? 'all' : 'ongoing')}
-            className="btn btn-ghost btn-sm"
-            style={{
-              borderColor: filter === 'ongoing' ? '#4fc3f7' : 'var(--border)',
-              color: filter === 'ongoing' ? '#4fc3f7' : 'var(--text2)',
-              background: filter === 'ongoing' ? 'rgba(79,195,247,0.08)' : 'transparent',
-              display: 'flex', alignItems: 'center', gap: 6
-            }}
-          >
-            <span style={{
-              width: 7, height: 7, borderRadius: '50%', background: '#4fc3f7',
-              display: 'inline-block', flexShrink: 0,
-              boxShadow: filter === 'ongoing' ? '0 0 6px #4fc3f7' : 'none'
-            }} />
+        <h1 className="page-title">Watchlist <span className="muted" style={{ fontSize: 16 }}>({total})</span></h1>
+        <ToggleGroup label="Type" options={MEDIA_TYPES} value={mediaType} onChange={setMediaType} />
+        {(ongoingCount > 0 || ongoingOnly) && (
+          <button onClick={() => setOngoingOnly(o => !o)} aria-pressed={ongoingOnly}
+            className={`btn btn-ghost btn-sm btn-ongoing ${ongoingOnly ? 'is-on' : ''}`}>
+            <span className="ongoing-dot" />
             Ongoing ({ongoingCount})
           </button>
         )}
       </div>
 
-      {loading && <p style={{ color: 'var(--text2)' }}>Loading...</p>}
-
-      {!loading && watchlist.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text2)' }}>
-          <p>{filter === 'ongoing' ? 'No ongoing TV shows.' : 'Your watchlist is empty. Search for movies above to add them.'}</p>
-        </div>
-      )}
-
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
-        gap: 16
-      }}>
-        {watchlist.map(m => (
-          <MovieCard key={m._id} movie={m} onClick={() => setSelected(m)}
-            actions={
-              <>
-                {m.watch_status === 'ongoing' && (
-                  <span style={{
-                    fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 3,
-                    background: 'rgba(79,195,247,0.1)', color: '#4fc3f7',
-                    border: '1px solid rgba(79,195,247,0.3)', alignSelf: 'center'
-                  }}>Ongoing</span>
-                )}
-                <button onClick={() => setSelected(m)} className="btn btn-primary btn-sm">
-                  {m.watch_status === 'ongoing' ? 'Continue' : 'Mark Watched'}
-                </button>
-              </>
-            }
-          />
-        ))}
-      </div>
-
-      {selected && <MovieModal movie={selected} onClose={() => setSelected(null)} />}
+      <MovieGrid
+        empty={ongoingOnly ? 'No ongoing TV shows.'
+          : mediaType !== 'all' ? 'Nothing of this type on your watchlist.'
+            : 'Your watchlist is empty. Search for movies above to add them.'}
+        renderActions={(m, open) => (
+          <>
+            {m.watch_status === 'ongoing' && <span className="tag-ongoing">Ongoing</span>}
+            <button onClick={open} className="btn btn-primary btn-sm">
+              {m.watch_status === 'ongoing' ? 'Continue' : 'Mark Watched'}
+            </button>
+          </>
+        )}
+      />
     </div>
   );
 }

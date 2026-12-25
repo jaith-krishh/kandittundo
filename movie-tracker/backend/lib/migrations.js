@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const Movie = require('../models/Movie');
 const User = require('../models/User');
+const Avatar = require('../models/Avatar');
+const { DATA_URL_RE } = require('./avatars');
 const { normalizeGenreNames, LEGACY_GENRE_NAMES } = require('./genreCache');
 
 // xss-clean used to store "<" as "&lt;"
@@ -47,6 +49,23 @@ const MIGRATIONS = [
         })));
       }
     }
+  },
+  {
+    name: '2026-12-move-avatars',
+    // Pictures used to be base64 text inside the user document
+    run: async () => {
+      const users = User.collection; // "avatar" is no longer in the schema
+      for await (const u of users.find({ avatar: { $type: 'string' } }, { projection: { avatar: 1 } })) {
+        const match = u.avatar.match(DATA_URL_RE);
+        if (!match) { console.warn('Skipped an avatar in an unknown format, user', String(u._id)); continue; }
+        await Avatar.updateOne(
+          { userId: u._id },
+          { contentType: match[1], data: Buffer.from(match[2], 'base64') },
+          { upsert: true }
+        );
+        await users.updateOne({ _id: u._id }, { $set: { avatarUpdatedAt: new Date() }, $unset: { avatar: '' } });
+      }
+    }
   }
 ];
 
@@ -58,7 +77,7 @@ async function runMigrations() {
     await done.insertOne({ _id: m.name, ranAt: new Date() });
     console.log('Migration done:', m.name);
   }
-  // Drops the old { userId, movie_id } unique index and builds the new one that includes media_type
+  // Drops indexes the schema no longer has and builds the new ones
   await Movie.syncIndexes();
 }
 

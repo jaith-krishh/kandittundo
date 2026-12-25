@@ -1,18 +1,20 @@
 const express = require('express');
-const axios = require('axios');
 const requireAuth = require('../middleware/auth');
 const { sendError } = require('../lib/http');
-const { TMDB_BASE, toEntry } = require('../lib/tmdb');
+const { toEntry } = require('../lib/tmdb');
+const { tmdbGet } = require('../lib/tmdbClient');
+const { perUser } = require('../lib/limits');
 
 const router = express.Router();
 router.use(requireAuth);
-const API_KEY = process.env.TMDB_API_KEY;
-const MAX_ITEMS = 50;
+// Each title costs up to 4 TMDB searches, so keep requests small and limited (the app sends 10 at a time)
+const MAX_ITEMS = 10;
+router.use(perUser(300, 'Too many imports, please try again in a few minutes'));
 
 async function search(type, title, year) {
-  const params = { api_key: API_KEY, query: title, page: 1 };
+  const params = { query: title, page: 1 };
   if (year) params[type === 'tv' ? 'first_air_date_year' : 'year'] = year;
-  const { data } = await axios.get(`${TMDB_BASE}/search/${type}`, { params, timeout: 8000 });
+  const data = await tmdbGet(`/search/${type}`, params);
   return data.results.slice(0, 5).map(m => toEntry(m, type));
 }
 
@@ -58,7 +60,7 @@ router.post('/lookup', async (req, res) => {
     for (const raw of input) {
       const item = parseItem(raw);
       if (!item) {
-        results.push({ rawTitle: String(raw?.title ?? raw ?? ''), status: 'unmatched', candidates: [] });
+        results.push({ rawTitle: '', status: 'unmatched', candidates: [] });
         continue;
       }
       try {

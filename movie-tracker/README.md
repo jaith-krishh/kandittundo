@@ -5,6 +5,8 @@ keep a watchlist, rate seasons of TV shows, import a Letterboxd/IMDb CSV and sha
 
 ## Setup
 
+Needs Node.js 22.13 or newer (tested on 24 and 26).
+
 ### 1. Get API credentials
 - **TMDB:** sign up at https://www.themoviedb.org/settings/api and grab an API key.
 - **Google OAuth:** create an OAuth client (type "Web application") in the Google Cloud console and add
@@ -38,7 +40,7 @@ MONGO_URI=mongodb://localhost:27017/movietracker   # required
 TMDB_API_KEY=your_key_here                         # required
 GOOGLE_CLIENT_ID=your_google_client_id             # required
 GOOGLE_CLIENT_SECRET=your_google_client_secret     # required
-SESSION_SECRET=long_random_string                  # required
+SESSION_SECRET=long_random_string                  # required, 32+ random characters (openssl rand -hex 32)
 BACKEND_URL=http://localhost:5000                  # used to build the OAuth callback URL
 FRONTEND_URL=http://localhost:3000                 # where to send users after login; CORS origin
 PORT=5000
@@ -49,6 +51,14 @@ PORT=5000
 VITE_API_URL=http://localhost:5000/api
 ```
 Leave `VITE_API_URL` unset when the backend serves the built frontend (it then uses `/api`).
+
+## Tests and code style
+Run these in `backend` or `frontend`:
+```bash
+npm test
+npm run lint
+```
+The backend tests start a temporary MongoDB (downloaded on the first run) and never touch your own database, TMDB or Google.
 
 ## Deployment
 The backend serves the built frontend from `frontend/dist`, so the simplest setup is one service

@@ -1,14 +1,15 @@
 const express = require('express');
-const axios = require('axios');
 const requireAuth = require('../middleware/auth');
 const { createCache } = require('../lib/cache');
 const { str } = require('../lib/http');
-const { TMDB_BASE, toEntry } = require('../lib/tmdb');
+const { toEntry, roundRating } = require('../lib/tmdb');
+const { tmdbGet } = require('../lib/tmdbClient');
+const { perUser } = require('../lib/limits');
 
 const router = express.Router();
 // Only signed-in users can spend the app's TMDB quota
 router.use(requireAuth);
-const API_KEY = process.env.TMDB_API_KEY;
+router.use(perUser(600, 'Too many searches, please try again in a few minutes'));
 
 const DAY = 24 * 60 * 60 * 1000;
 // Separate caches so one endpoint's keys can never collide with another's
@@ -34,12 +35,10 @@ router.get('/details/:type/:id', async (req, res) => {
   const cached = detailsCache.get(key);
   if (cached) return res.json(cached);
   try {
-    const { data } = await axios.get(`${TMDB_BASE}/${type}/${id}`, {
-      params: { api_key: API_KEY }, timeout: 8000
-    });
+    const data = await tmdbGet(`/${type}/${id}`);
     const result = {
       overview: data.overview || '',
-      tmdb_rating: data.vote_average ? Math.round(data.vote_average * 10) / 10 : null,
+      tmdb_rating: roundRating(data.vote_average),
       total_seasons: data.number_of_seasons || null
     };
     detailsCache.set(key, result);
@@ -61,12 +60,10 @@ router.get('/search', async (req, res) => {
   if (cached) return res.json(cached);
 
   try {
-    const params = { api_key: API_KEY, query: q, page: 1 };
+    const params = { query: q, page: 1 };
     if (lang) params.with_original_language = lang;
 
-    const { data } = await axios.get(`${TMDB_BASE}/search/multi`, {
-      params, timeout: 8000
-    });
+    const data = await tmdbGet('/search/multi', params);
 
     const results = data.results
       .filter(m => m.media_type === 'movie' || m.media_type === 'tv')
@@ -90,9 +87,7 @@ router.get('/trailer/:type/:id', async (req, res) => {
   const cached = trailerCache.get(key);
   if (cached) return res.json(cached);
   try {
-    const { data } = await axios.get(`${TMDB_BASE}/${type}/${id}/videos`, {
-      params: { api_key: API_KEY }, timeout: 8000
-    });
+    const data = await tmdbGet(`/${type}/${id}/videos`);
     const trailer = data.results.find(v => v.type === 'Trailer' && v.site === 'YouTube');
     const result = { key: trailer ? trailer.key : null };
     trailerCache.set(key, result);
@@ -102,31 +97,26 @@ router.get('/trailer/:type/:id', async (req, res) => {
   }
 });
 
-// GET /api/tmdb/providers/:type/:id
+// GET /api/tmdb/providers/:type/:id — streaming services in the user's own country
 router.get('/providers/:type/:id', async (req, res) => {
   const { type, id } = req.params;
-  const key = `${type}:${id}`;
+  const { country } = req.user;
+  const key = `${type}:${id}:${country}`;
   const cached = providersCache.get(key);
   if (cached) return res.json(cached);
   try {
-    const { data } = await axios.get(`${TMDB_BASE}/${type}/${id}/watch/providers`, {
-      params: { api_key: API_KEY }, timeout: 8000
-    });
-    const results = data.results || {};
-    // Default to IN, fallback to US
-    const providersData = results.IN || results.US || null;
-    const flatrate = providersData ? (providersData.flatrate || []) : [];
-
-    // Map to just id, name, logo
-    const providers = flatrate.map(p => ({
-      provider_id: p.provider_id,
-      provider_name: p.provider_name,
-      logo_path: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : null
-    }));
-
-    providersCache.set(key, providers);
-    res.json(providers);
-  } catch (err) {
+    const data = await tmdbGet(`/${type}/${id}/watch/providers`);
+    const result = {
+      country,
+      providers: (data.results?.[country]?.flatrate || []).map(p => ({
+        provider_id: p.provider_id,
+        provider_name: p.provider_name,
+        logo_path: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : null
+      }))
+    };
+    providersCache.set(key, result);
+    res.json(result);
+  } catch {
     res.status(500).json({ error: 'Failed to fetch providers' });
   }
 });
