@@ -79,7 +79,7 @@ export default function SearchPreviewModal({ movie, onClose, onAdded }) {
               {movie.genres?.slice(0, 3).map(g => <span key={g} className="badge">{g}</span>)}
             </div>
 
-            <Score rating={details.tmdb_rating || movie.tmdb_rating} style={{ display: 'block', marginBottom: 8 }} />
+            <Score details={details} style={{ display: 'block', marginBottom: 8 }} />
             <Credits movie={movie} details={details} />
             {movie.overview && <p className="overview" style={{ marginBottom: 12 }}>{movie.overview}</p>}
             <WhereToWatch watch={watch} />

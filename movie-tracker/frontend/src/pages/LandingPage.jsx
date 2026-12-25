@@ -288,7 +288,7 @@ export default function LandingPage() {
         <p>© {new Date().getFullYear()} kandittundo?. All rights reserved.</p>
         <p style={{ fontSize: 11, textAlign: 'center' }}>
           Movie and TV data from <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>TMDB</a>.
-          This product uses the TMDB API but is not endorsed or certified by TMDB.
+          This product uses the TMDB API but is not endorsed or certified by TMDB. IMDb ratings from the <a href="https://www.omdbapi.com" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>OMDb API</a>.
         </p>
       </footer>
 

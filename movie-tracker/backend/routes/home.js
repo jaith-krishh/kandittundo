@@ -4,6 +4,7 @@ const requireAuth = require('../middleware/auth');
 const DIRECTORS = require('../lib/directors');
 const home = require('../lib/home');
 const { str, sendError } = require('../lib/http');
+const { withImdbRatings } = require('../lib/imdb');
 const { perUser } = require('../lib/limits');
 
 const router = express.Router();
@@ -19,10 +20,16 @@ const send = (label, load) => async (req, res) => {
   }
 };
 
-router.get('/suggestions', send('suggestions', req => home.getSuggestions(req.user._id)));
-router.get('/new-movies', send('new movies', req => home.getNewMovies(req.user._id)));
-router.get('/new-series', send('new series', req => home.getNewSeries(req.user._id)));
-router.get('/new-seasons', send('new seasons', req => home.getNewSeasons(req.user._id)));
+const rated = async (titles) => withImdbRatings(await titles, { lookUp: true });
+
+router.get('/suggestions', send('suggestions', async (req) => {
+  const { personal, items } = await home.getSuggestions(req.user._id);
+  return { personal, items: await rated(items) };
+}));
+router.get('/new-movies', send('new movies', req => rated(home.getNewMovies(req.user._id))));
+router.get('/new-series', send('new series', req => rated(home.getNewSeries(req.user._id))));
+router.get('/new-seasons', send('new seasons', req => rated(home.getNewSeasons(req.user._id))));
+// Not out yet, so there is nothing to look up
 router.get('/upcoming-movies', send('upcoming movies', req => home.getUpcomingMovies(req.user._id)));
 router.get('/upcoming-seasons', send('upcoming seasons', req => home.getUpcomingSeasons(req.user._id)));
 

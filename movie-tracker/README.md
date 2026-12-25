@@ -38,6 +38,7 @@ Open http://localhost:3000
 ```
 MONGO_URI=mongodb://localhost:27017/movietracker   # required
 TMDB_API_KEY=your_key_here                         # required
+OMDB_API_KEY=your_key_here                         # for IMDb ratings (free: https://www.omdbapi.com/apikey.aspx); without it none are shown
 GOOGLE_CLIENT_ID=your_google_client_id             # required
 GOOGLE_CLIENT_SECRET=your_google_client_secret     # required
 SESSION_SECRET=long_random_string                  # required, 32+ random characters (openssl rand -hex 32)

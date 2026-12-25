@@ -56,9 +56,20 @@ it('shows the season form in one click, never the plain form while seasons are l
   await openFromWatchlist(show);
   await screen.findByText('Loading seasons...');
   expect(screen.queryByText('Save')).toBeNull();
-  answer({ total_seasons: 3, tmdb_rating: 8.4 });
+  answer({ total_seasons: 3, tmdb_rating: 8.4, imdb_rating: 8.7 });
   await screen.findByText('Save Progress');
-  screen.getByText('IMDb 8.4 / 10');
+  screen.getByText('IMDb 8.7 / 10');
+});
+
+it('never shows another site\'s score as the IMDb one', async () => {
+  api.getDetails.mockResolvedValue({ tmdb_rating: 7.1 });
+  await openFromWatchlist({ ...film, tmdb_rating: 7.1 });
+  await screen.findByText('Save');
+  expect(document.body.textContent).not.toMatch(/7\.1|IMDb/);
+  cleanup();
+  api.getDetails.mockResolvedValue({ tmdb_rating: 7.1, imdb_rating: null });
+  await openFromWatchlist(film);
+  await screen.findByText('IMDb: not rated yet');
 });
 
 it('refuses a rating above 10 without calling the server', async () => {

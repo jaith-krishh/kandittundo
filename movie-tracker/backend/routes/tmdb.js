@@ -4,6 +4,7 @@ const { createCache } = require('../lib/cache');
 const { str } = require('../lib/http');
 const { toEntry } = require('../lib/tmdb');
 const { getTitle } = require('../lib/titles');
+const { getImdbRating, withImdbRatings } = require('../lib/imdb');
 const { searchPeople, getPerson } = require('../lib/people');
 const { tmdbGet } = require('../lib/tmdbClient');
 const { perUser } = require('../lib/limits');
@@ -32,8 +33,11 @@ router.param('id', (req, res, next, id) => {
 // GET /api/tmdb/details/:type/:id — overview, rating, season count, directors and cast
 router.get('/details/:type/:id', async (req, res) => {
   try {
-    const { overview, tmdb_rating, total_seasons, directors, cast } = await getTitle(req.params.type, req.params.id);
-    res.json({ overview, tmdb_rating, total_seasons, directors, cast });
+    const { type, id } = req.params;
+    const { overview, tmdb_rating, total_seasons, directors, cast } = await getTitle(type, id);
+    // Left out of the answer when unknown; null means IMDb has no score yet
+    const imdb_rating = await getImdbRating(type, id).catch(() => undefined);
+    res.json({ overview, tmdb_rating, imdb_rating, total_seasons, directors, cast });
   } catch {
     res.status(500).json({ error: 'Failed to fetch details' });
   }
@@ -54,7 +58,9 @@ router.get('/people', async (req, res) => {
 // GET /api/tmdb/person/:id — a person and all their films
 router.get('/person/:id', async (req, res) => {
   try {
-    res.json(await getPerson(req.params.id));
+    const person = await getPerson(req.params.id);
+    const [directed, acted] = await Promise.all([withImdbRatings(person.directed), withImdbRatings(person.acted)]);
+    res.json({ ...person, directed, acted });
   } catch (err) {
     if (err.response?.status === 404) return res.status(404).json({ error: 'Person not found' });
     console.error('Person error:', err.message);

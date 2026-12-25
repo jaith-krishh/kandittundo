@@ -7,7 +7,6 @@ export default function MovieCard({ movie, onClick, actions }) {
     <div className="card" style={{ cursor: 'pointer' }} onClick={onClick}>
       <div style={{ position: 'relative' }}>
         <Poster movie={movie} width="100%" radius={0} style={{ aspectRatio: '2/3', fontSize: movie.poster_url ? undefined : 40 }} />
-        {movie.rank && <span className="card-tag" style={{ left: 8, background: 'var(--accent)', color: '#fff' }}>#{movie.rank}</span>}
         {movie.rating != null && <span className="card-tag" style={{ right: 8, background: 'rgba(0,0,0,0.8)', color: 'var(--gold)' }}>{movie.rating}</span>}
       </div>
       <div style={{ padding: '10px 12px' }}>

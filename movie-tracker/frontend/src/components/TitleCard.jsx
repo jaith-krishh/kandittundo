@@ -10,7 +10,7 @@ export default function TitleCard({ movie, onClick, tag, note, onHide }) {
       <span className="title-card-poster">
         <Poster movie={movie} width="100%" radius={8} style={{ aspectRatio: '2/3' }} />
         {tag && <span className="card-tag" style={{ left: 8, background: 'var(--accent)', color: '#fff' }}>{tag}</span>}
-        {movie.tmdb_rating && <span className="card-tag card-score">★ {movie.tmdb_rating}</span>}
+        {movie.imdb_rating && <span className="card-tag card-score" title="IMDb rating">★ {movie.imdb_rating}</span>}
         {/* "Watched" next to "Season 3" would suggest that season was watched */}
         {status && !tag && <span className={`pill pill-${status} title-card-status`}>{status === 'watched' ? 'Watched' : 'On Watchlist'}</span>}
       </span>

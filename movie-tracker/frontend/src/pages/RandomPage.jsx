@@ -6,6 +6,7 @@ import GenrePicker from '../components/GenrePicker';
 import Score from '../components/Score';
 import ToggleGroup from '../components/ToggleGroup';
 import { LANGUAGES } from '../lib/constants';
+import { useDetails } from '../lib/useDetails';
 import { useExtras } from '../lib/useExtras';
 
 export default function RandomPage() {
@@ -21,6 +22,7 @@ export default function RandomPage() {
   // Result state
   const [result, setResult] = useState(null);
   const { trailer, watch } = useExtras(result);
+  const { details } = useDetails(result);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [addStatus, setAddStatus] = useState(''); // 'watchlist' | 'watched' | ''
@@ -184,7 +186,7 @@ export default function RandomPage() {
 
               <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 10, flexWrap: 'wrap' }}>
                 <span style={{ color: 'var(--text2)', fontSize: 13 }}>{result.release_year}</span>
-                <Score rating={result.tmdb_rating} />
+                <Score details={details} />
                 {result.original_language && (
                   <span style={{ fontSize: 11, background: 'var(--bg3)', color: 'var(--text2)',
                     padding: '2px 7px', borderRadius: 4 }}>

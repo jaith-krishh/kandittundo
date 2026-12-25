@@ -181,7 +181,7 @@ export default function MovieModal({ movie, initialView = 'info', onClose }) {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
               {movie.genres.map(g => <span key={g} className="badge">{g}</span>)}
             </div>
-            <Score rating={details.tmdb_rating || movie.tmdb_rating} style={{ display: 'block', marginBottom: 8 }} />
+            <Score details={details} style={{ display: 'block', marginBottom: 8 }} />
             <Credits movie={movie} details={details} />
 
             <WhereToWatch watch={watch} />

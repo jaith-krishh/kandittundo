@@ -172,7 +172,8 @@ textarea.input { resize: vertical; }
 }
 .person-result { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 0; border-bottom: 1px solid var(--border); cursor: pointer; }
 .list-peeks { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 32px; }
-.list-peek { padding: 14px 16px 16px; min-width: 0; }
+.list-peek { padding: 14px 16px 16px; min-width: 0; transition: border-color 0.2s; }
+.list-peek:hover { border-color: var(--accent); }
 .list-peek-head {
   display: flex; align-items: baseline; gap: 8px; width: 100%; margin-bottom: 12px; padding: 0;
   background: none; border: none; color: var(--text); font-size: 15px; cursor: pointer;
