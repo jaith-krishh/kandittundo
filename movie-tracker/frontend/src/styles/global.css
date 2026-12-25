@@ -197,6 +197,25 @@ textarea.input { resize: vertical; }
 .title-card-name { display: block; font-size: 13px; font-weight: 600; }
 .title-card-note { display: block; font-size: 11px; margin-top: 2px; max-width: 100%; }
 .card-score { right: 8px; background: rgba(0,0,0,0.8); color: var(--gold); }
+.title-card-wrap { position: relative; min-width: 0; }
+.title-card-wrap .title-card { width: 100%; }
+.title-card-hide {
+  position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; border-radius: 50%; border: none; cursor: pointer;
+  background: rgba(0,0,0,0.75); color: #fff; font-size: 18px; line-height: 1; transition: opacity 0.15s, background 0.15s;
+}
+.title-card-hide:hover { background: var(--accent); }
+/* With a mouse it appears on hover; touch screens always show it */
+@media (hover: hover) {
+  .title-card-hide { opacity: 0; }
+  .title-card-wrap:hover .title-card-hide, .title-card-hide:focus-visible { opacity: 1; }
+}
+.notice {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 90; max-width: calc(100vw - 32px);
+  display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; font-size: 13px;
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow);
+}
+.notice .btn { flex-shrink: 0; }
+.notice-close { background: none; border: none; color: var(--text2); font-size: 18px; line-height: 1; padding: 4px 6px; cursor: pointer; }
 .person-card { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .row-track-x > .person-card { flex-basis: 120px; }
 .person-card img, .person-card .poster-empty { transition: box-shadow 0.2s; }

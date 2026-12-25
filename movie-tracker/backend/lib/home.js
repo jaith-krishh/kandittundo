@@ -1,3 +1,4 @@
+const Hidden = require('../models/Hidden');
 const Movie = require('../models/Movie');
 const DIRECTORS = require('./directors');
 const { createCache } = require('./cache');
@@ -12,6 +13,8 @@ const NEW_LANGUAGES = ['en', 'ml', 'ta', 'hi'];
 const NEW_MOVIE_DAYS = 60;
 const NEW_SERIES_DAYS = 120;
 const NEW_SEASON_DAYS = 180;
+const COMING_DAYS = 120;
+const COMING_PER_LANGUAGE = 12;
 const MAX_SHOWS_CHECKED = 60;
 const PARALLEL = 6;
 // Kids, news, reality, soap and talk: daily TV rather than series
@@ -28,7 +31,8 @@ async function discover(type, language, params) {
   const cached = discoverCache.get(key);
   if (cached) return cached;
   const data = await tmdbGet(`/discover/${type}`, query);
-  const entries = data.results.filter(m => m.poster_path).map(m => toEntry(m, type));
+  const entries = data.results.filter(m => m.poster_path)
+    .map(m => ({ ...toEntry(m, type), release_date: m.release_date || m.first_air_date || '' }));
   discoverCache.set(key, entries);
   return entries;
 }
@@ -44,6 +48,13 @@ const discoverAll = async (type, params) =>
 
 const savedTitles = (userId) => Movie.find({ userId },
   'movie_id media_type title genres status watch_status rating date_watched date_added').lean();
+
+// What the user has saved, and the titles not to offer them: watched ones and the ones they hid
+async function getLibrary(userId) {
+  const [saved, hidden] = await Promise.all([savedTitles(userId), Hidden.find({ userId }, 'media_type movie_id').lean()]);
+  return { saved, skip: new Set([...saved.filter(m => m.status === 'watched'), ...hidden].map(keyOf)) };
+}
+const without = (skip, lists) => lists.map(list => list.filter(m => !skip.has(keyOf(m))));
 
 const liked = (m) => m.watch_status !== 'dropped' && (m.rating == null || m.rating >= 6.5);
 const weight = (m) => m.status === 'watchlist' ? 0.7 : m.rating != null ? m.rating / 10 : 0.6;
@@ -66,8 +77,8 @@ function favouriteGenres(saved, count = 5) {
 const overlap = (m, genres) => m.genres.filter(g => genres.includes(g)).length;
 
 async function getSuggestions(userId, count = 30) {
-  const saved = await savedTitles(userId);
-  const have = new Set(saved.map(keyOf));
+  const { saved, skip } = await getLibrary(userId);
+  const have = new Set([...skip, ...saved.map(keyOf)]);
   const seeds = pickSeeds(saved, 15);
   const found = new Map();
 
@@ -97,32 +108,39 @@ async function getSuggestions(userId, count = 30) {
   return { personal: seeds.length > 0, items: items.slice(0, count) };
 }
 
-function withoutWatched(lists, saved) {
-  const watched = new Set(saved.filter(m => m.status === 'watched').map(keyOf));
-  return lists.map(list => list.filter(m => !watched.has(keyOf(m))));
-}
-
 async function getNewMovies(userId) {
-  const [lists, saved] = await Promise.all([
+  const [lists, { skip }] = await Promise.all([
     discoverAll('movie', {
       'primary_release_date.gte': dateString(NEW_MOVIE_DAYS), 'primary_release_date.lte': dateString()
     }),
-    savedTitles(userId)
+    getLibrary(userId)
   ]);
-  return interleave(withoutWatched(lists, saved));
+  return interleave(without(skip, lists));
+}
+
+// The most awaited films of each language, by release date
+async function getUpcomingMovies(userId) {
+  const [lists, { skip }] = await Promise.all([
+    discoverAll('movie', {
+      'primary_release_date.gte': dateString(-1), 'primary_release_date.lte': dateString(-COMING_DAYS)
+    }),
+    getLibrary(userId)
+  ]);
+  return without(skip, lists).flatMap(list => list.slice(0, COMING_PER_LANGUAGE))
+    .sort((a, b) => a.release_date.localeCompare(b.release_date));
 }
 
 // New series, narrowed down to the genres this person watches
 async function getNewSeries(userId) {
-  const [all, saved] = await Promise.all([
+  const [all, { saved, skip }] = await Promise.all([
     discoverAll('tv', {
       'first_air_date.gte': dateString(NEW_SERIES_DAYS), 'first_air_date.lte': dateString(),
       with_type: '2|4', // miniseries and scripted series
       without_genres: NOT_SERIES
     }),
-    savedTitles(userId)
+    getLibrary(userId)
   ]);
-  const lists = withoutWatched(all, saved);
+  const lists = without(skip, all);
   const genres = favouriteGenres(saved);
   if (!genres.length) return interleave(lists);
   return interleave(lists.map(list => list.filter(m => overlap(m, genres))
@@ -137,20 +155,33 @@ function hasSeen(show, season) {
   return when.toISOString().slice(0, 10) >= season.air_date;
 }
 
-// Recently aired seasons of shows the user watched or is watching. Returns the saved shows themselves.
-async function getNewSeasons(userId) {
+// Shows the user watched or is watching, each with its seasons
+async function followedShows(userId) {
   const shows = await Movie.find({
     userId, media_type: 'tv', watch_status: { $ne: 'dropped' },
     $or: [{ status: 'watched' }, { watch_status: 'ongoing' }]
   }).sort({ date_watched: -1, _id: -1 }).limit(MAX_SHOWS_CHECKED).lean();
 
   const titles = await mapLimit(shows, PARALLEL, m => getTitle('tv', m.movie_id));
+  return shows.map((show, i) => ({ show, seasons: titles[i]?.seasons || [] }));
+}
+
+// Both season lists return the saved shows themselves, with the season added
+async function getNewSeasons(userId) {
   const from = dateString(NEW_SEASON_DAYS), today = dateString();
-  return shows.flatMap((show, i) => {
-    const season = titles[i]?.seasons.filter(s => s.air_date <= today).at(-1);
+  return (await followedShows(userId)).flatMap(({ show, seasons }) => {
+    const season = seasons.filter(s => s.air_date <= today).at(-1);
     if (!season || season.air_date < from || hasSeen(show, season)) return [];
     return [{ ...show, new_season: season }];
   }).sort((a, b) => b.new_season.air_date.localeCompare(a.new_season.air_date));
+}
+
+async function getUpcomingSeasons(userId) {
+  const today = dateString();
+  return (await followedShows(userId)).flatMap(({ show, seasons }) => {
+    const season = seasons.find(s => s.air_date > today);
+    return season ? [{ ...show, new_season: season }] : [];
+  }).sort((a, b) => a.new_season.air_date.localeCompare(b.new_season.air_date));
 }
 
 async function getDirectors(userId, language) {
@@ -173,4 +204,6 @@ async function getDirectors(userId, language) {
     .map(({ person_id, name, photo, known_for }) => ({ person_id, name, photo, known_for: known_for.slice(0, 3) }));
 }
 
-module.exports = { getSuggestions, getNewMovies, getNewSeries, getNewSeasons, getDirectors };
+module.exports = {
+  getSuggestions, getNewMovies, getNewSeries, getNewSeasons, getUpcomingMovies, getUpcomingSeasons, getDirectors
+};

@@ -5,7 +5,7 @@ export default function LoadingScreen() {
       background: '#0f0f0f',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       zIndex: 9999
-    }}>
+    }} role="status" aria-label="Loading">
       <div className="loader">
         <p>loading</p>
         <div className="words">
@@ -31,7 +31,10 @@ export default function LoadingScreen() {
           padding: 10px 10px;
           display: flex;
           border-radius: 8px;
+          /* Usually over before this starts, so the words don't flash up */
+          animation: loader-in 0.3s 0.4s both;
         }
+        @keyframes loader-in { from { opacity: 0; } }
 
         .words {
           overflow: hidden;

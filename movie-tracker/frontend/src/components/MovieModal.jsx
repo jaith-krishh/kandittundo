@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useMovies } from '../context/MovieContext';
 import { useRatingForm } from '../lib/useRatingForm';
-import { countryName } from '../lib/constants';
 import { formatDate } from '../lib/dates';
 import { useDetails } from '../lib/useDetails';
-import { getTrailer, getProviders, errorMessage } from '../api';
+import { useEscape } from '../lib/useEscape';
+import { useExtras } from '../lib/useExtras';
+import { errorMessage } from '../api';
 import Credits from './Credits';
+import { TrailerLink, WhereToWatch } from './Extras';
 import Poster from './Poster';
 import RatingFields, { DateField } from './RatingFields';
 import Score from './Score';
@@ -19,11 +21,11 @@ export default function MovieModal({ movie, initialView = 'info', onClose }) {
   const { setTotalSeasons } = form;
   const [view, setView] = useState(initialView); // 'info' | 'rate'
   const [transitioning, setTransitioning] = useState(false);
-  const [trailer, setTrailer] = useState(null);
   const { details, loaded } = useDetails(movie);
-  const [watch, setWatch] = useState(null); // { country, providers }
+  const { trailer, watch } = useExtras(movie);
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
+  useEscape(onClose);
 
   const isTV = movie.media_type === 'tv';
   const isWatched = movie.status === 'watched';
@@ -31,13 +33,6 @@ export default function MovieModal({ movie, initialView = 'info', onClose }) {
   const overview = details.overview || movie.overview;
   // Until the season count is known, a show can't tell which form it needs
   const seasonsPending = isTV && !loaded && !form.seasons.length;
-
-  useEffect(() => {
-    const type = movie.media_type || 'movie';
-    // These are extras: without them the modal still works, so failures are ignored
-    getTrailer(movie.movie_id, type).then(d => setTrailer(d.key)).catch(() => {});
-    getProviders(movie.movie_id, type).then(setWatch).catch(() => {});
-  }, [movie.movie_id, movie.media_type]);
 
   useEffect(() => {
     if (isTV && details.total_seasons) setTotalSeasons(details.total_seasons);
@@ -91,10 +86,7 @@ export default function MovieModal({ movie, initialView = 'info', onClose }) {
   const actions = (primary) => (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
       {primary}
-      {trailer && (
-        <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(trailer)}`} target="_blank" rel="noreferrer"
-          className="btn btn-ghost btn-sm">Trailer</a>
-      )}
+      <TrailerLink trailer={trailer} />
       <button onClick={handleDelete} className="btn btn-ghost btn-sm" style={{ color: 'var(--accent)' }}>Remove</button>
     </div>
   );
@@ -192,21 +184,7 @@ export default function MovieModal({ movie, initialView = 'info', onClose }) {
             <Score rating={details.tmdb_rating || movie.tmdb_rating} style={{ display: 'block', marginBottom: 8 }} />
             <Credits movie={movie} details={details} />
 
-            {watch?.providers.length > 0 && (
-              <div style={{ marginBottom: 12 }}>
-                <div className="section-label">
-                  Where to watch in {countryName(watch.country)}
-                  <span style={{ textTransform: 'none', fontWeight: 400 }}> · data by JustWatch</span>
-                </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {watch.providers.slice(0, 5).map(p => p.logo_path
-                    ? <img key={p.provider_id} src={p.logo_path} alt={p.provider_name} title={p.provider_name}
-                        style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />
-                    : <span key={p.provider_id} className="badge">{p.provider_name}</span>
-                  )}
-                </div>
-              </div>
-            )}
+            <WhereToWatch watch={watch} />
 
             <div style={{ transition: 'opacity 0.2s ease', opacity: transitioning ? 0 : 1 }}>
               {view === 'info' ? info

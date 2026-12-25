@@ -4,10 +4,11 @@ import userEvent from '@testing-library/user-event';
 
 vi.mock('../src/api', async (original) => ({
   ...await original(),
-  getMovies: vi.fn(), getMovieIndex: vi.fn(), getMovie: vi.fn(), getHome: vi.fn(), getPerson: vi.fn(), searchPeople: vi.fn(),
+  getMovies: vi.fn(), getMovieIndex: vi.fn(), getMovie: vi.fn(), getHome: vi.fn(), getPerson: vi.fn(), searchPeople: vi.fn(), hideTitle: vi.fn(async () => ({})), unhideTitle: vi.fn(async () => ({})),
   addMovie: vi.fn(async (m) => ({ _id: 'new', ...m })), updateMovie: vi.fn(),
   getDetails: vi.fn(async () => ({ directors: [{ person_id: 7, name: 'Jeethu Joseph' }], cast: [] })),
-  getTrailer: vi.fn(async () => ({ key: null })), getProviders: vi.fn(async () => ({ country: 'IN', providers: [] }))
+  getTrailer: vi.fn(async () => ({ key: 'abc' })),
+  getProviders: vi.fn(async () => ({ country: 'IN', providers: [{ provider_id: 1, provider_name: 'Hotstar', logo_path: null }] }))
 }));
 
 import * as api from '../src/api';
@@ -33,6 +34,8 @@ beforeEach(() => {
     'new-movies': [title(2, 'English One'), title(3, 'Malayalam One', { original_language: 'ml' })],
     'new-series': [title(4, 'Fresh Show', { media_type: 'tv' })],
     'new-seasons': [title(5, 'Dark', { _id: 's', media_type: 'tv', status: 'watched', season_ratings: [], new_season: { number: 3, air_date: '2026-12-01' } })],
+    'upcoming-movies': [title(6, 'Later Film', { original_language: 'ml', release_date: '2027-03-01' }), title(7, 'Sooner Film', { release_date: '2027-01-05' })],
+    'upcoming-seasons': [title(8, 'Returning Show', { _id: 'r', media_type: 'tv', status: 'watched', season_ratings: [], new_season: { number: 4, air_date: '2027-02-01' } })],
     directors: [{ person_id: 9, name: 'Mani Ratnam', photo: null, known_for: ['Roja'] }]
   };
   api.getHome.mockImplementation(async (part) => { if (!parts[part]) throw new Error('down'); return parts[part]; });
@@ -83,6 +86,43 @@ it('a film marked as watched leaves the new and suggested rows at once', async (
   await userEvent.click(screen.getByText('Save'));
   await waitFor(() => expect(screen.queryByText('English One')).toBeNull());
   row.getByText('Malayalam One');
+});
+
+it('coming soon mixes films and seasons by date', async () => {
+  show(<HomePage />);
+  const row = within(await screen.findByRole('region', { name: 'Coming Soon' }));
+  await row.findByText('Season 4');
+  await row.findByText('Later Film');
+  const names = () => [...document.querySelectorAll('[aria-label="Coming Soon"] .title-card-name')].map(e => e.textContent);
+  expect(names()).toEqual(['Sooner Film', 'Returning Show', 'Later Film']);
+  await userEvent.click(row.getByText('Malayalam'));
+  expect(names()).toEqual(['Later Film']);
+});
+
+it('"not interested" removes a title everywhere and can be undone', async () => {
+  parts.suggestions.items.push(title(2, 'English One'));
+  show(<HomePage />);
+  await waitFor(() => expect(screen.getAllByText('English One')).toHaveLength(2));
+  await userEvent.click(screen.getAllByLabelText('Not interested in English One')[0]);
+  expect(screen.queryByText('English One')).toBeNull();
+  expect(api.hideTitle).toHaveBeenCalledWith(expect.objectContaining({ movie_id: 2 }));
+  await userEvent.click(screen.getByText('Undo'));
+  expect(screen.getAllByText('English One')).toHaveLength(2);
+  expect(api.unhideTitle).toHaveBeenCalled();
+
+  api.hideTitle.mockRejectedValueOnce(new Error('offline'));
+  await userEvent.click(screen.getAllByLabelText('Not interested in English One')[0]);
+  await screen.findByText(/Could not save that/);
+  expect(screen.getAllByText('English One')).toHaveLength(2);
+});
+
+it('a film that is not saved shows its trailer and where to watch, and Esc closes it', async () => {
+  show(<HomePage />);
+  await userEvent.click(await screen.findByText('Drishyam'));
+  await screen.findByText('Hotstar');
+  expect(screen.getByText('Trailer').href).toContain('abc');
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 it('searches directors and opens the one picked', async () => {

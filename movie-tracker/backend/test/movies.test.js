@@ -154,3 +154,17 @@ test('stats work for someone with nothing watched', async () => {
   assert.equal(body.avgRating, null);
   assert.deepEqual(body.ratings, []);
 });
+
+test('the watchlist can be filtered by language and sorted by title, score and year', async () => {
+  const me = await login();
+  const add = (title, original_language, tmdb_rating, release_year) =>
+    me.post('/movies').send(movie({ title, original_language, tmdb_rating, release_year, status: 'watchlist' })).expect(201);
+  await add('banana', 'ml', 9, '1999');
+  await add('Apple', 'ml', null, '2024');
+  await add('Cherry', 'ta', 7, '2010');
+  const titles = async (query) => (await me.get(`/movies?status=watchlist&${query}`).expect(200)).body.movies.map(m => m.title);
+  assert.deepEqual(await titles('sortBy=title&sortOrder=asc'), ['Apple', 'banana', 'Cherry']);
+  assert.deepEqual(await titles('sortBy=tmdb_rating'), ['banana', 'Cherry', 'Apple']);
+  assert.deepEqual(await titles('sortBy=release_year'), ['Apple', 'Cherry', 'banana']);
+  assert.deepEqual(await titles('sortBy=title&sortOrder=asc&language=ml'), ['Apple', 'banana']);
+});

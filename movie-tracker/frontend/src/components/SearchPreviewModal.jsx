@@ -2,8 +2,11 @@ import { useState, useEffect } from 'react';
 import { useMovies } from '../context/MovieContext';
 import { useRatingForm } from '../lib/useRatingForm';
 import { useDetails } from '../lib/useDetails';
+import { useEscape } from '../lib/useEscape';
+import { useExtras } from '../lib/useExtras';
 import { errorMessage } from '../api';
 import Credits from './Credits';
+import { TrailerLink, WhereToWatch } from './Extras';
 import Poster from './Poster';
 import RatingFields from './RatingFields';
 import Score from './Score';
@@ -18,6 +21,8 @@ export default function SearchPreviewModal({ movie, onClose, onAdded }) {
   const { setTotalSeasons } = form;
   const [rating, setRating] = useState(false); // the "Mark as Watched" form is open
   const { details, loaded } = useDetails(movie);
+  const { trailer, watch } = useExtras(movie);
+  useEscape(onClose);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -77,6 +82,7 @@ export default function SearchPreviewModal({ movie, onClose, onAdded }) {
             <Score rating={details.tmdb_rating || movie.tmdb_rating} style={{ display: 'block', marginBottom: 8 }} />
             <Credits movie={movie} details={details} />
             {movie.overview && <p className="overview" style={{ marginBottom: 12 }}>{movie.overview}</p>}
+            <WhereToWatch watch={watch} />
             {error && <div className="error-text" role="alert" style={{ marginBottom: 8 }}>{error}</div>}
 
             {!rating ? (
@@ -90,6 +96,7 @@ export default function SearchPreviewModal({ movie, onClose, onAdded }) {
                 <button onClick={() => setRating(true)} disabled={saving || alreadyWatched} className="btn btn-primary btn-wide">
                   {alreadyWatched ? 'Watched' : 'Mark as Watched'}
                 </button>
+                {trailer && <div><TrailerLink trailer={trailer} /></div>}
               </div>
             ) : (
               <div className="form-stack">

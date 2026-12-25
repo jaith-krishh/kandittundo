@@ -39,12 +39,6 @@ const pageFromPath = () => {
 function AppInner() {
   const { user, authLoading } = useAuth();
   const [page, setPageState] = useState(pageFromPath);
-  const [appReady, setAppReady] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setAppReady(true), 1800);
-    return () => clearTimeout(timer);
-  }, []);
 
   // Check if redirected back from Google with ?setup=1
   useEffect(() => {
@@ -78,7 +72,7 @@ function AppInner() {
     );
   }
 
-  if (!appReady || authLoading) return <LoadingScreen />;
+  if (authLoading) return <LoadingScreen />;
 
   if (!user) return <LandingPage />;
 

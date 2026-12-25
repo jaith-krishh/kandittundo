@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { getAllMovies, errorMessage } from '../api';
 import { useMovieList } from '../context/MovieContext';
-import { GENRES } from '../lib/constants';
 import { toCSV } from '../lib/csv';
+import GenrePicker from '../components/GenrePicker';
 import MovieGrid from '../components/MovieGrid';
 import ToggleGroup, { MEDIA_TYPES } from '../components/ToggleGroup';
 
@@ -34,8 +34,6 @@ export default function WatchedPage() {
   const hasFilters = Object.values(filters).some(v => v.length);
   const isNarrowed = hasFilters || params.q || params.mediaType;
   const setFilter = (name, value) => setFilters(prev => ({ ...prev, [name]: value }));
-  const toggleGenre = (g) =>
-    setFilter('genre', filters.genre.includes(g) ? filters.genre.filter(x => x !== g) : [...filters.genre, g]);
 
   // Exports everything that matches, not just the titles loaded so far
   const exportCSV = async () => {
@@ -77,12 +75,7 @@ export default function WatchedPage() {
       {showFilters && (
         <div className="panel" style={{ padding: 16, marginBottom: 20 }}>
           <div className="muted" style={{ fontSize: 13, marginBottom: 8 }}>Genres</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
-            {GENRES.map(g => (
-              <button key={g} onClick={() => toggleGenre(g)} aria-pressed={filters.genre.includes(g)}
-                className={`btn btn-ghost btn-sm ${filters.genre.includes(g) ? 'is-picked' : ''}`}>{g}</button>
-            ))}
-          </div>
+          <div style={{ marginBottom: 12 }}><GenrePicker value={filters.genre} onChange={g => setFilter('genre', g)} /></div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <label className="field" style={{ width: 90 }}>
               Min Rating

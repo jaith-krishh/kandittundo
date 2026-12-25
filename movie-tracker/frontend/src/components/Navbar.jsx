@@ -6,6 +6,7 @@ import Avatar from './Avatar';
 import Overlay from './Overlay';
 
 const NAV = [
+  { id: 'home', label: 'Home' },
   { id: 'watchlist', label: 'Watchlist' },
   { id: 'watched', label: 'Watched' },
   { id: 'ranking', label: 'Ranking' },
@@ -188,7 +189,7 @@ export default function Navbar({ page, setPage }) {
       {searchedUser && <PublicProfileModal username={searchedUser} onClose={() => setSearchedUser(null)} />}
 
       <style>{`
-        @media (max-width: 768px) {
+        @media (max-width: 960px) {
           #hamburger { display: block !important; }
           .hide-mobile { display: none !important; }
         }

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getMovies, getMovieIndex, addMovie, updateMovie, deleteMovie } from '../api';
+import { getMovies, getMovieIndex, addMovie, updateMovie, deleteMovie, hideTitle, unhideTitle } from '../api';
 import { mediaKey } from '../lib/media';
 
 const MovieContext = createContext();
@@ -14,6 +14,8 @@ export function MovieProvider({ children }) {
   // Goes up with every change to the user's lists, so other views know when to load again
   const [revision, setRevision] = useState(0);
   const changed = () => setRevision(n => n + 1);
+  // Titles marked "Not interested" since the site was opened; the server leaves out the older ones
+  const [hidden, setHidden] = useState(() => new Set());
   const params = useRef({});
   // Only the newest request may update the list; older answers belong to a page or filter the user already left
   const latestFetch = useRef(0);
@@ -98,13 +100,30 @@ export function MovieProvider({ children }) {
     dropFromList(id);
   };
 
+  const isHidden = (movie) => hidden.has(mediaKey(movie));
+  // At once on screen, and back again if the server didn't get it
+  const setTitleHidden = async (movie, hide) => {
+    const update = (add) => setHidden(prev => {
+      const next = new Set(prev);
+      if (add) next.add(mediaKey(movie)); else next.delete(mediaKey(movie));
+      return next;
+    });
+    update(hide);
+    try {
+      await (hide ? hideTitle(movie) : unhideTitle(movie));
+    } catch (err) {
+      update(!hide);
+      throw err;
+    }
+  };
+
   const byKey = useMemo(() => new Map(index.map(m => [mediaKey(m), m])), [index]);
   const findSaved = (movie) => byKey.get(mediaKey(movie));
 
   return (
     <MovieContext.Provider value={{
       ...list, index, revision, findSaved, refreshIndex, fetchMovies, reload, clearList, loadMore,
-      addEntry, addToWatchlist, markWatched, editMovie, removeMovie
+      addEntry, addToWatchlist, markWatched, editMovie, removeMovie, isHidden, setTitleHidden
     }}>
       {children}
     </MovieContext.Provider>

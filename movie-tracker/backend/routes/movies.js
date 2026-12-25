@@ -19,7 +19,7 @@ const MAX_BULK = 100;
 const PAGE_SIZE = 60;
 const MAX_PAGE_SIZE = 200;
 const MAX_RANKED = 20000;
-const SORT_FIELDS = ['rating', 'date_watched', 'date_added'];
+const SORT_FIELDS = ['rating', 'date_watched', 'date_added', 'tmdb_rating', 'release_year', 'title'];
 
 const bulkLimiter = perUser(200, 'Too many imports, please try again in a few minutes');
 
@@ -39,7 +39,7 @@ function buildNew(body, userId) {
 
 function buildFilter(query, userId) {
   const filter = { userId };
-  const exact = { status: 'status', rewatch: 'rewatch_value', mediaType: 'media_type', watchStatus: 'watch_status' };
+  const exact = { status: 'status', rewatch: 'rewatch_value', mediaType: 'media_type', watchStatus: 'watch_status', language: 'original_language' };
   for (const [param, field] of Object.entries(exact)) {
     if (str(query[param])) filter[field] = query[param];
   }
@@ -73,7 +73,7 @@ router.get('/stats/summary', async (req, res) => {
 // Just enough about every saved title to show "already added" badges
 router.get('/index', async (req, res) => {
   try {
-    res.json(await Movie.find({ userId: req.user._id }, 'movie_id media_type status watch_status season_ratings').lean());
+    res.json(await Movie.find({ userId: req.user._id }, 'movie_id media_type status watch_status season_ratings original_language').lean());
   } catch (err) {
     sendError(res, err, 'movie index');
   }
@@ -127,7 +127,9 @@ router.get('/', async (req, res) => {
 
     const [movies, total] = await Promise.all([
       // _id breaks ties, otherwise equal ratings could repeat or go missing between pages
-      Movie.find(filter).sort({ [field]: direction, _id: direction }).skip(offset).limit(limit),
+      Movie.find(filter).sort({ [field]: direction, _id: direction }).skip(offset).limit(limit)
+        // Titles A-Z whatever their capitals. Only there: the indexes for the other orders don't fit a collation.
+        .collation(field === 'title' ? { locale: 'en' } : undefined),
       Movie.countDocuments(filter)
     ]);
     res.json({ movies, total });

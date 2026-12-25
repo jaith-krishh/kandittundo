@@ -48,7 +48,10 @@ export const getRanking = () => data(API.get('/movies/ranking'));
 export const saveRanking = (ids) => data(API.put('/movies/ranking', { ids }));
 export const getStats = (tz) => data(API.get('/movies/stats/summary', { params: { tz } }));
 export const lookupImport = (items) => data(API.post('/import/lookup', { items }, { timeout: 60000 }));
-// One part of the Home page: suggestions, new-movies, new-series, new-seasons or directors
+// "Not interested", and taking it back
+export const hideTitle = ({ media_type, movie_id }) => data(API.post('/home/hidden', { media_type, movie_id }));
+export const unhideTitle = ({ media_type, movie_id }) => data(API.delete(`/home/hidden/${media_type}/${movie_id}`));
+// One part of the Home page: suggestions, new-movies, new-series, new-seasons, upcoming-... or directors
 export const getHome = (part, params) => data(API.get(`/home/${part}`, { params, timeout: 30000 }));
 export const getRandomMovie = (params) => data(API.get('/random', { params }));
 

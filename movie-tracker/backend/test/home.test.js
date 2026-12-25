@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { ctx, setup, login, anon, movie } = require('./helpers');
+const Hidden = require('../models/Hidden');
 
 setup();
 
@@ -9,7 +10,7 @@ let nextId = 50000; // titles are cached between tests, so never reuse an id
 const raw = (fields = {}) => ({ id: ++nextId, title: `Raw ${nextId}`, name: `Raw ${nextId}`, poster_path: '/p.jpg', genre_ids: [18], original_language: 'en', ...fields });
 
 test('the home page needs a login', async () => {
-  for (const part of ['suggestions', 'new-movies', 'new-series', 'new-seasons', 'directors']) {
+  for (const part of ['suggestions', 'new-movies', 'new-series', 'new-seasons', 'upcoming-movies', 'upcoming-seasons', 'directors']) {
     await anon('get', `/api/home/${part}`).expect(401);
   }
 });
@@ -104,6 +105,45 @@ test('new seasons: only recent ones the user has not seen, of shows they watch',
     [['Watching', 2], ['New season', 2], ['Watched before it aired', 2]]);
   await me.get(`/movies/${body[0]._id}`).expect(200);
   await (await login()).get(`/movies/${body[0]._id}`).expect(404);
+});
+
+test('coming soon: next seasons of followed shows, and films by date', async () => {
+  const me = await login();
+  const id = ++nextId;
+  await me.post('/movies').send(movie({ movie_id: id, media_type: 'tv', title: 'Returning', season_ratings: [{ season: 1, rating: 9 }] })).expect(201);
+  await me.post('/movies').send(movie({ movie_id: ++nextId, media_type: 'tv', title: 'Not started', status: 'watchlist' })).expect(201);
+  const [late, soon] = [raw({ release_date: daysAgo(-60) }), raw({ release_date: daysAgo(-3) })];
+  ctx.tmdb = (path, params) => {
+    if (path.startsWith('/tv/')) return { seasons: [[1, 400], [2, -20], [3, -400]].map(([n, d]) => ({ season_number: n, air_date: daysAgo(d) })) };
+    assert.equal(params['primary_release_date.gte'], daysAgo(-1));
+    return { results: params.with_original_language === 'ml' ? [late, soon] : [] };
+  };
+  const seasons = (await me.get('/home/upcoming-seasons').expect(200)).body;
+  assert.deepEqual(seasons.map(m => [m.title, m.new_season.number]), [['Returning', 2]]);
+  assert.deepEqual((await me.get('/home/new-seasons').expect(200)).body, []);
+  const films = (await me.get('/home/upcoming-movies').expect(200)).body;
+  assert.deepEqual(films.map(m => m.movie_id), [soon.id, late.id]);
+});
+
+test('"not interested" hides a title for this user only, until undone', async () => {
+  const [me, other] = [await login(), await login()];
+  const list = async (who) => (await who.get('/home/new-movies').expect(200)).body.map(m => m.movie_id);
+  const [first] = await list(me);
+  const title = { media_type: 'movie', movie_id: first };
+  await me.post('/home/hidden').send(title).expect(200);
+  await me.post('/home/hidden').send(title).expect(200);
+  assert.ok(!(await list(me)).includes(first));
+  assert.ok((await list(other)).includes(first));
+  await other.del(`/home/hidden/movie/${first}`).expect(200);
+  assert.ok(!(await list(me)).includes(first));
+  await me.del(`/home/hidden/movie/${first}`).expect(200);
+  assert.ok((await list(me)).includes(first));
+  await me.post('/home/hidden').send({ media_type: 'person', movie_id: 1 }).expect(400);
+  await me.post('/home/hidden').send({ media_type: 'movie', movie_id: { $gt: 0 } }).expect(400);
+  await me.del('/home/hidden/movie/abc').expect(400);
+  await me.post('/home/hidden').send(title).expect(200);
+  await me.del('/auth/account').expect(200);
+  assert.equal(await Hidden.countDocuments({ userId: me.user._id }), 0);
 });
 
 test('directors: from the user\'s own films, or well-known ones per language', async () => {

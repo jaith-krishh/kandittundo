@@ -111,3 +111,19 @@ it('reorders the ranking and saves once', async () => {
   expect(api.saveRanking).toHaveBeenCalledTimes(1);
   expect(api.saveRanking).toHaveBeenCalledWith(['b', 'a', 'c']);
 });
+
+it('filters and sorts the watchlist', async () => {
+  api.getMovieIndex.mockResolvedValue([{ ...film, original_language: 'ml' }, { ...show, original_language: 'de' }]);
+  api.getMovies.mockResolvedValue({ movies: [film], total: 1 });
+  render(<MovieProvider><WatchlistPage /></MovieProvider>);
+  await screen.findByRole('option', { name: 'Malayalam' });
+  expect([...screen.getByLabelText('Language').options].map(o => o.text)).toEqual(['All languages', 'German', 'Malayalam']);
+  await userEvent.selectOptions(screen.getByLabelText('Language'), 'ml');
+  await userEvent.selectOptions(screen.getByLabelText('Sort by'), 'title:asc');
+  await userEvent.click(screen.getByText('Genres'));
+  await userEvent.click(screen.getByText('Drama'));
+  await waitFor(() => expect(api.getMovies).toHaveBeenLastCalledWith(
+    { status: 'watchlist', sortBy: 'title', sortOrder: 'asc', language: 'ml', genre: ['Drama'] }));
+  await userEvent.click(screen.getByText('Clear'));
+  await waitFor(() => expect(api.getMovies).toHaveBeenLastCalledWith({ status: 'watchlist', sortBy: 'title', sortOrder: 'asc' }));
+});

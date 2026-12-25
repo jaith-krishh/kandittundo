@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { getRandomMovie, errorMessage } from '../api';
 import { useMovies } from '../context/MovieContext';
+import { TrailerLink, WhereToWatch } from '../components/Extras';
+import GenrePicker from '../components/GenrePicker';
 import Score from '../components/Score';
 import ToggleGroup from '../components/ToggleGroup';
-import { GENRES, LANGUAGES } from '../lib/constants';
+import { LANGUAGES } from '../lib/constants';
+import { useExtras } from '../lib/useExtras';
 
 export default function RandomPage() {
   const { findSaved, addEntry, addToWatchlist } = useMovies();
@@ -17,12 +20,10 @@ export default function RandomPage() {
 
   // Result state
   const [result, setResult] = useState(null);
+  const { trailer, watch } = useExtras(result);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [addStatus, setAddStatus] = useState(''); // 'watchlist' | 'watched' | ''
-
-  const toggleGenre = (g) =>
-    setSelectedGenres(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
 
   const handleSpin = async () => {
     setLoading(true);
@@ -79,14 +80,7 @@ export default function RandomPage() {
           <div style={{ fontSize: 12, color: 'var(--text2)', fontWeight: 600, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Genre {selectedGenres.length > 0 && <span style={{ color: 'var(--accent)' }}>({selectedGenres.length})</span>}
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {GENRES.map(g => (
-              <button key={g} onClick={() => toggleGenre(g)} aria-pressed={selectedGenres.includes(g)}
-                className={`btn btn-ghost btn-sm ${selectedGenres.includes(g) ? 'is-picked' : ''}`}>
-                {g}
-              </button>
-            ))}
-          </div>
+          <GenrePicker value={selectedGenres} onChange={setSelectedGenres} />
         </div>
 
         {/* Language + Rating row */}
@@ -212,6 +206,8 @@ export default function RandomPage() {
                 </p>
               )}
 
+              <WhereToWatch watch={watch} />
+
               {/* Actions */}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 {existing || addStatus ? (
@@ -229,6 +225,7 @@ export default function RandomPage() {
                   </>
                 )}
 
+                <TrailerLink trailer={trailer} />
                 <button onClick={handleSpin} disabled={loading}
                   className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }}>
                   {loading ? '...' : 'Try another'}
