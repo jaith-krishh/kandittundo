@@ -4,7 +4,7 @@ const { offsetMinutes } = require('./stats');
 const { getTitle } = require('./titles');
 
 const TOP = 5;
-const MAX_LOOKUPS = 300;
+const MAX_LOOKUPS = 1000; // stays below the size of the title cache
 const PARALLEL = 10;
 
 // Most frequent first, A-Z when equal

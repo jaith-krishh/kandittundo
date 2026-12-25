@@ -15,7 +15,9 @@ const loadPoster = (url) => new Promise(resolve => {
   img.crossOrigin = 'anonymous'; // without this the browser refuses to export the picture
   img.onload = () => resolve(img);
   img.onerror = () => resolve(null);
-  img.src = url;
+  // Its own address: the browser may have saved this poster while showing it on the page, and TMDB
+  // sends that copy without permission to export it
+  img.src = `${url}?picture`;
 });
 
 function write(ctx, text, x, y, { size, weight, color = COLORS.text, align = 'left', max = W - 2 * EDGE }) {
