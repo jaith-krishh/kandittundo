@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useMovieList } from '../context/MovieContext';
 import MovieGrid from '../components/MovieGrid';
+import SearchBar from '../components/SearchBar';
 import ToggleGroup, { MEDIA_TYPES } from '../components/ToggleGroup';
 
 export default function WatchlistPage() {
   const [ongoingOnly, setOngoingOnly] = useState(false);
   const [mediaType, setMediaType] = useState('all');
-  const { total, index } = useMovieList({
+  const { total, index, reload } = useMovieList({
     status: 'watchlist',
     ...(mediaType !== 'all' && { mediaType }),
     ...(ongoingOnly && { watchStatus: 'ongoing' })
@@ -17,6 +18,7 @@ export default function WatchlistPage() {
 
   return (
     <div>
+      <SearchBar onAdded={reload} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
         <h1 className="page-title">Watchlist <span className="muted" style={{ fontSize: 16 }}>({total})</span></h1>
         <ToggleGroup label="Type" options={MEDIA_TYPES} value={mediaType} onChange={setMediaType} />

@@ -2,7 +2,9 @@ const express = require('express');
 const requireAuth = require('../middleware/auth');
 const { createCache } = require('../lib/cache');
 const { str } = require('../lib/http');
-const { toEntry, roundRating } = require('../lib/tmdb');
+const { toEntry } = require('../lib/tmdb');
+const { getTitle } = require('../lib/titles');
+const { searchPeople, getPerson } = require('../lib/people');
 const { tmdbGet } = require('../lib/tmdbClient');
 const { perUser } = require('../lib/limits');
 
@@ -14,7 +16,6 @@ router.use(perUser(600, 'Too many searches, please try again in a few minutes'))
 const DAY = 24 * 60 * 60 * 1000;
 // Separate caches so one endpoint's keys can never collide with another's
 const searchCache = createCache({ ttlMs: DAY, maxEntries: 2000 });
-const detailsCache = createCache({ ttlMs: 7 * DAY, maxEntries: 5000 });
 const trailerCache = createCache({ ttlMs: 7 * DAY, maxEntries: 5000 });
 const providersCache = createCache({ ttlMs: DAY, maxEntries: 5000 });
 
@@ -28,23 +29,36 @@ router.param('id', (req, res, next, id) => {
   next();
 });
 
-// GET /api/tmdb/details/:type/:id — overview, rating and season count
+// GET /api/tmdb/details/:type/:id — overview, rating, season count, directors and cast
 router.get('/details/:type/:id', async (req, res) => {
-  const { type, id } = req.params;
-  const key = `${type}:${id}`;
-  const cached = detailsCache.get(key);
-  if (cached) return res.json(cached);
   try {
-    const data = await tmdbGet(`/${type}/${id}`);
-    const result = {
-      overview: data.overview || '',
-      tmdb_rating: roundRating(data.vote_average),
-      total_seasons: data.number_of_seasons || null
-    };
-    detailsCache.set(key, result);
-    res.json(result);
+    const { overview, tmdb_rating, total_seasons, directors, cast } = await getTitle(req.params.type, req.params.id);
+    res.json({ overview, tmdb_rating, total_seasons, directors, cast });
   } catch {
     res.status(500).json({ error: 'Failed to fetch details' });
+  }
+});
+
+// GET /api/tmdb/people?q=name&role=director|actor
+router.get('/people', async (req, res) => {
+  const q = str(req.query.q).trim().slice(0, 100);
+  if (!q) return res.json([]);
+  try {
+    res.json(await searchPeople(q, req.query.role === 'actor' ? 'actor' : 'director'));
+  } catch (err) {
+    console.error('People search error:', err.message);
+    res.status(500).json({ error: 'Search failed. Please try again.' });
+  }
+});
+
+// GET /api/tmdb/person/:id — a person and all their films
+router.get('/person/:id', async (req, res) => {
+  try {
+    res.json(await getPerson(req.params.id));
+  } catch (err) {
+    if (err.response?.status === 404) return res.status(404).json({ error: 'Person not found' });
+    console.error('Person error:', err.message);
+    res.status(500).json({ error: 'Failed to fetch this person' });
   }
 });
 

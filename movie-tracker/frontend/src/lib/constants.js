@@ -10,7 +10,9 @@ export const POPULAR_LANGUAGES = [
   { code: 'en', label: 'English' },
   { code: 'ml', label: 'Malayalam' },
   { code: 'hi', label: 'Hindi' },
-  { code: 'ta', label: 'Tamil' }
+  { code: 'ta', label: 'Tamil' },
+  { code: 'te', label: 'Telugu' },
+  { code: 'kn', label: 'Kannada' }
 ];
 export const MORE_LANGUAGES = [
   { code: 'zh', label: 'Chinese' },
@@ -22,7 +24,6 @@ export const MORE_LANGUAGES = [
   { code: 'pt', label: 'Portuguese' },
   { code: 'ru', label: 'Russian' },
   { code: 'es', label: 'Spanish' },
-  { code: 'te', label: 'Telugu' },
   { code: 'th', label: 'Thai' },
   { code: 'tr', label: 'Turkish' }
 ];

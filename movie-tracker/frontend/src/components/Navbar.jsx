@@ -116,7 +116,9 @@ export default function Navbar({ page, setPage }) {
         maxWidth: 1200, margin: '0 auto', padding: '0 20px',
         display: 'flex', alignItems: 'center', height: 56, gap: 8
       }}>
-        <img src="/nav.svg" alt="kandittundo?" style={{ height: 28, marginRight: 16, flexShrink: 0 }} />
+        <button type="button" onClick={() => { setPage('home'); setOpen(false); }} aria-label="Home" title="Home" className="nav-logo">
+          <img src="/nav.svg" alt="kandittundo?" />
+        </button>
 
         <div style={{ display: 'flex', gap: 2, flex: 1 }} className="hide-mobile">
           {NAV.map(n => (

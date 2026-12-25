@@ -171,6 +171,17 @@ router.post('/', async (req, res) => {
   }
 });
 
+// One saved title with everything in it
+router.get('/:id', async (req, res) => {
+  try {
+    const movie = await Movie.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!movie) return res.status(404).json({ error: 'Movie not found' });
+    res.json(movie);
+  } catch (err) {
+    sendError(res, err, 'get movie');
+  }
+});
+
 // Update movie
 router.put('/:id', async (req, res) => {
   try {

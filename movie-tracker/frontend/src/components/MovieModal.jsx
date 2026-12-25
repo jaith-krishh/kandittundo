@@ -5,6 +5,7 @@ import { countryName } from '../lib/constants';
 import { formatDate } from '../lib/dates';
 import { useDetails } from '../lib/useDetails';
 import { getTrailer, getProviders, errorMessage } from '../api';
+import Credits from './Credits';
 import Poster from './Poster';
 import RatingFields, { DateField } from './RatingFields';
 import Score from './Score';
@@ -189,6 +190,7 @@ export default function MovieModal({ movie, initialView = 'info', onClose }) {
               {movie.genres.map(g => <span key={g} className="badge">{g}</span>)}
             </div>
             <Score rating={details.tmdb_rating || movie.tmdb_rating} style={{ display: 'block', marginBottom: 8 }} />
+            <Credits movie={movie} details={details} />
 
             {watch?.providers.length > 0 && (
               <div style={{ marginBottom: 12 }}>

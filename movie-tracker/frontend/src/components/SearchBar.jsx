@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { searchTMDB } from '../api';
-import { useMovies } from '../context/MovieContext';
+import { searchPeople, searchTMDB } from '../api';
 import { LANGUAGES, MORE_LANGUAGES, POPULAR_LANGUAGES, languageName } from '../lib/constants';
+import { useNav } from '../lib/nav';
 import { getCached, setCached } from '../lib/searchCache';
+import PersonPhoto from './PersonPhoto';
 import Poster from './Poster';
 import SearchPreviewModal from './SearchPreviewModal';
 
@@ -135,7 +136,16 @@ function LangOption({ l, active, onClick }) {
   );
 }
 
-export default function SearchBar() {
+const CATEGORIES = [
+  ['title', 'Movies & TV', 'Search movies & TV shows...'],
+  ['director', 'Directors', 'Search directors...'],
+  ['actor', 'Actors', 'Search actors & actresses...']
+];
+
+// withPeople adds a choice between films, directors and actors
+export default function SearchBar({ withPeople = false, onAdded }) {
+  const [category, setCategory] = useState('title');
+  const { openPerson } = useNav();
   const [query, setQuery] = useState('');
   const [lang, setLang] = useState('');
   const [results, setResults] = useState([]);
@@ -143,7 +153,6 @@ export default function SearchBar() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(null);
-  const { reload } = useMovies();
   const timer = useRef(null);
   const latestSearch = useRef(0);
   const ref = useRef(null);
@@ -157,14 +166,14 @@ export default function SearchBar() {
     const q = query.trim();
     if (!q) { setResults([]); setOpen(false); return; }
 
-    const cacheKey = lang ? `${q}::${lang}` : q;
+    const cacheKey = category !== 'title' ? `${category}::${q}` : lang ? `${q}::${lang}` : q;
     const cached = getCached(cacheKey);
     if (cached) { setResults(cached); setOpen(true); return; }
 
     timer.current = setTimeout(async () => {
       setLoading(true);
       try {
-        const data = await searchTMDB(q, lang);
+        const data = await (category === 'title' ? searchTMDB(q, lang) : searchPeople(q, category));
         setCached(cacheKey, data);
         if (searchId !== latestSearch.current) return;
         setResults(data);
@@ -177,7 +186,7 @@ export default function SearchBar() {
     }, 400);
 
     return () => clearTimeout(timer.current);
-  }, [query, lang]);
+  }, [query, lang, category]);
 
   useEffect(() => {
     const handler = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
@@ -190,7 +199,7 @@ export default function SearchBar() {
   const handleAdded = () => {
     setQuery('');
     setResults([]);
-    reload();
+    onAdded?.();
   };
 
   const titleCounts = results.reduce((acc, m) => {
@@ -201,9 +210,15 @@ export default function SearchBar() {
   return (
     <>
       <div ref={ref} style={{ position: 'relative', marginBottom: 32, maxWidth: 600 }}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="search-bar">
+          {withPeople && (
+            <select value={category} aria-label="Search for" className="search-category"
+              onChange={e => { setCategory(e.target.value); setResults([]); setOpen(false); }}>
+              {CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          )}
           {/* Search input */}
-          <div style={{ position: 'relative', flex: 1 }}>
+          <div className="search-input" style={{ position: 'relative', flex: 1 }}>
             <svg style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
               width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text2)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -213,7 +228,7 @@ export default function SearchBar() {
               onChange={e => setQuery(e.target.value)}
               onFocus={e => { e.target.style.borderColor = 'var(--accent)'; e.target.style.boxShadow = '0 0 0 3px rgba(229,9,20,0.15)'; results.length && setOpen(true); }}
               onBlur={e => { e.target.style.borderColor = error ? 'var(--accent)' : 'var(--border)'; e.target.style.boxShadow = 'none'; }}
-              placeholder="Search movies & TV shows..."
+              placeholder={CATEGORIES.find(([value]) => value === category)[2]}
               style={{
                 width: '100%', padding: '13px 44px 13px 42px',
                 background: 'var(--bg2)',
@@ -234,7 +249,7 @@ export default function SearchBar() {
           </div>
 
           {/* Searchable language picker */}
-          <LangPicker lang={lang} setLang={(val) => { setLang(val); setResults([]); setOpen(false); }} />
+          {category === 'title' && <LangPicker lang={lang} setLang={(val) => { setLang(val); setResults([]); setOpen(false); }} />}
         </div>
 
         {error && <div style={{ color: 'var(--accent)', fontSize: 12, marginTop: 4 }}>{error}</div>}
@@ -246,7 +261,16 @@ export default function SearchBar() {
             borderRadius: 10, zIndex: 200, overflowY: 'auto', maxHeight: 'min(70vh, 760px)',
             boxShadow: '0 8px 32px rgba(0,0,0,0.5)'
           }}>
-            {results.map(m => (
+            {category !== 'title' && results.map(p => (
+              <button key={p.person_id} type="button" className="menu-item person-result" onClick={() => openPerson(p.person_id)}>
+                <PersonPhoto person={p} size={44} />
+                <span style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', fontWeight: 500, fontSize: 14 }}>{p.name}</span>
+                  <span className="ellipsis muted" style={{ display: 'block', fontSize: 12 }}>{p.known_for.join(', ') || p.department}</span>
+                </span>
+              </button>
+            ))}
+            {category === 'title' && results.map(m => (
               <div key={`${m.media_type}-${m.movie_id}`} onClick={() => handleSelect(m)}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px',

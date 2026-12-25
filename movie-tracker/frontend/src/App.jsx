@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { MovieProvider } from './context/MovieContext';
 import Navbar from './components/Navbar';
-import SearchBar from './components/SearchBar';
+import HomePage from './pages/HomePage';
+import PersonPage from './pages/PersonPage';
 import WatchlistPage from './pages/WatchlistPage';
 import WatchedPage from './pages/WatchedPage';
 import RankingPage from './pages/RankingPage';
@@ -15,8 +16,10 @@ import ProfileSetupPage from './pages/ProfileSetupPage';
 import LoadingScreen from './components/LoadingScreen';
 import DotsBackground from './components/DotsBackground';
 import PublicProfilePage from './pages/PublicProfilePage';
+import { NavContext } from './lib/nav';
 
 const PAGES = {
+  home: HomePage,
   watchlist: WatchlistPage,
   watched: WatchedPage,
   ranking: RankingPage,
@@ -27,9 +30,10 @@ const PAGES = {
 };
 
 // Each page lives at its own path (/watched, /ranking, ...) so refresh and the back button work
+// and a director or actor at /person/123
 const pageFromPath = () => {
   const name = window.location.pathname.slice(1);
-  return Object.hasOwn(PAGES, name) ? name : 'watchlist';
+  return Object.hasOwn(PAGES, name) || /^person\/\d+$/.test(name) ? name : 'home';
 };
 
 function AppInner() {
@@ -56,11 +60,12 @@ function AppInner() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const setPage = (name) => {
-    if (name === page) return;
-    window.history.pushState({}, '', name === 'watchlist' ? '/' : `/${name}`);
+  const setPage = useCallback((name) => {
+    if (name !== pageFromPath()) window.history.pushState({}, '', name === 'home' ? '/' : `/${name}`);
     setPageState(name);
-  };
+    window.scrollTo(0, 0);
+  }, []);
+  const nav = useMemo(() => ({ openPage: setPage, openPerson: (id) => setPage(`person/${id}`) }), [setPage]);
 
   const path = window.location.pathname;
   if (path.startsWith('/u/')) {
@@ -82,14 +87,16 @@ function AppInner() {
   const Page = PAGES[page];
 
   return (
+    <NavContext.Provider value={nav}>
     <MovieProvider>
       <DotsBackground />
       <Navbar page={page} setPage={setPage} />
       <main style={{ maxWidth: 1200, margin: '0 auto', padding: '24px 16px' }}>
-        {page === 'watchlist' && <SearchBar />}
-        <Page />
+        {/* The key gives every person a fresh page, also when going from one to another */}
+        {Page ? <Page /> : <PersonPage key={page} personId={page.split('/')[1]} />}
       </main>
     </MovieProvider>
+    </NavContext.Provider>
   );
 }
 

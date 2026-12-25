@@ -52,6 +52,10 @@ VITE_API_URL=http://localhost:5000/api
 ```
 Leave `VITE_API_URL` unset when the backend serves the built frontend (it then uses `/api`).
 
+## Home page
+Suggestions, new releases (English, Malayalam, Tamil, Hindi) and new seasons are worked out in `backend/lib/home.js`.
+The well-known directors shown per language are a plain list of names in `backend/lib/directors.js`.
+
 ## Tests and code style
 Run these in `backend` or `frontend`:
 ```bash

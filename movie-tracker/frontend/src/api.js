@@ -32,10 +32,13 @@ export const getPublicProfile = (username) => data(API.get(`/public/user/${encod
 export const searchTMDB = (q, lang = '') => data(API.get('/tmdb/search', { params: { q, ...(lang && { lang }) } }));
 export const getTrailer = (id, type = 'movie') => data(API.get(`/tmdb/trailer/${type}/${id}`));
 export const getDetails = (id, type = 'movie') => data(API.get(`/tmdb/details/${type}/${id}`));
+export const searchPeople = (q, role) => data(API.get('/tmdb/people', { params: { q, role } }));
+export const getPerson = (id) => data(API.get(`/tmdb/person/${id}`));
 export const getProviders = (id, type = 'movie') => data(API.get(`/tmdb/providers/${type}/${id}`));
 
 // One page of the list: { movies, total }
 export const getMovies = (params) => data(API.get('/movies', { params }));
+export const getMovie = (id) => data(API.get(`/movies/${id}`));
 export const getMovieIndex = () => data(API.get('/movies/index'));
 export const addMovie = (body) => data(API.post('/movies', body));
 export const addMoviesBulk = (movies) => data(API.post('/movies/bulk', { movies }, { timeout: 60000 }));
@@ -45,6 +48,8 @@ export const getRanking = () => data(API.get('/movies/ranking'));
 export const saveRanking = (ids) => data(API.put('/movies/ranking', { ids }));
 export const getStats = (tz) => data(API.get('/movies/stats/summary', { params: { tz } }));
 export const lookupImport = (items) => data(API.post('/import/lookup', { items }, { timeout: 60000 }));
+// One part of the Home page: suggestions, new-movies, new-series, new-seasons or directors
+export const getHome = (part, params) => data(API.get(`/home/${part}`, { params, timeout: 30000 }));
 export const getRandomMovie = (params) => data(API.get('/random', { params }));
 
 const EXPORT_PAGE = 200;

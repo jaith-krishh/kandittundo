@@ -3,6 +3,7 @@ import { useMovies } from '../context/MovieContext';
 import { useRatingForm } from '../lib/useRatingForm';
 import { useDetails } from '../lib/useDetails';
 import { errorMessage } from '../api';
+import Credits from './Credits';
 import Poster from './Poster';
 import RatingFields from './RatingFields';
 import Score from './Score';
@@ -33,7 +34,7 @@ export default function SearchPreviewModal({ movie, onClose, onAdded }) {
     setSaving(true);
     try {
       await action();
-      onAdded();
+      onAdded?.();
       onClose();
     } catch (e) {
       setError(errorMessage(e));
@@ -74,6 +75,7 @@ export default function SearchPreviewModal({ movie, onClose, onAdded }) {
             </div>
 
             <Score rating={details.tmdb_rating || movie.tmdb_rating} style={{ display: 'block', marginBottom: 8 }} />
+            <Credits movie={movie} details={details} />
             {movie.overview && <p className="overview" style={{ marginBottom: 12 }}>{movie.overview}</p>}
             {error && <div className="error-text" role="alert" style={{ marginBottom: 8 }}>{error}</div>}
 

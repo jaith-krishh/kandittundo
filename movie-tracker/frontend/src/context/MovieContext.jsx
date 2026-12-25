@@ -11,6 +11,9 @@ export function MovieProvider({ children }) {
   const [list, setList] = useState(EMPTY_LIST);
   // A few fields about every saved title, for "already added" badges and counts
   const [index, setIndex] = useState([]);
+  // Goes up with every change to the user's lists, so other views know when to load again
+  const [revision, setRevision] = useState(0);
+  const changed = () => setRevision(n => n + 1);
   const params = useRef({});
   // Only the newest request may update the list; older answers belong to a page or filter the user already left
   const latestFetch = useRef(0);
@@ -69,6 +72,7 @@ export function MovieProvider({ children }) {
   const addEntry = async (movieData) => {
     const movie = await addMovie(movieData);
     setIndex(prev => [...prev, movie]);
+    changed();
     return movie;
   };
 
@@ -77,6 +81,7 @@ export function MovieProvider({ children }) {
   const editMovie = async (id, changes) => {
     const movie = await updateMovie(id, changes);
     setIndex(prev => prev.map(m => m._id === id ? movie : m));
+    changed();
     // A title that moved to the other list no longer belongs on this page
     if (params.current.status && movie.status !== params.current.status) dropFromList(id);
     else setList(prev => ({ ...prev, movies: prev.movies.map(m => m._id === id ? movie : m) }));
@@ -89,6 +94,7 @@ export function MovieProvider({ children }) {
   const removeMovie = async (id) => {
     await deleteMovie(id);
     setIndex(prev => prev.filter(m => m._id !== id));
+    changed();
     dropFromList(id);
   };
 
@@ -97,7 +103,7 @@ export function MovieProvider({ children }) {
 
   return (
     <MovieContext.Provider value={{
-      ...list, index, findSaved, refreshIndex, fetchMovies, reload, clearList, loadMore,
+      ...list, index, revision, findSaved, refreshIndex, fetchMovies, reload, clearList, loadMore,
       addEntry, addToWatchlist, markWatched, editMovie, removeMovie
     }}>
       {children}

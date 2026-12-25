@@ -98,6 +98,7 @@ function createApp({ sessionStore }) {
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/movies', require('./routes/movies'));
   app.use('/api/tmdb', require('./routes/tmdb'));
+  app.use('/api/home', require('./routes/home'));
   app.use('/api/import', require('./routes/import'));
   app.use('/api/random', require('./routes/random'));
   app.use('/api/public', require('./routes/public'));

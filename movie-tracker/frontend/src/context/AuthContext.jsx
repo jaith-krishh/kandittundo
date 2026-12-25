@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { getMe, logoutUser } from '../api';
 import { clearSearchCache } from '../lib/searchCache';
+import { clearData } from '../lib/useData';
 
 const AuthContext = createContext();
 
@@ -25,6 +26,7 @@ export function AuthProvider({ children }) {
       setUser(null);
       // Don't leave search history behind on a shared computer
       clearSearchCache();
+      clearData();
     }
   };
 
