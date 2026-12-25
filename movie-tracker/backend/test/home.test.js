@@ -67,6 +67,19 @@ test('new series only show genres the user watches', async () => {
   assert.deepEqual(body.map(m => m.movie_id), [crime.id]);
 });
 
+test('new movies and series leave out watched titles but keep watchlisted ones', async () => {
+  // Works with whatever the tests above left in the cache
+  for (const part of ['new-movies', 'new-series']) {
+    const me = await login();
+    const [first, second] = (await me.get(`/home/${part}`).expect(200)).body;
+    await me.post('/movies').send({ ...first, status: 'watched' }).expect(201);
+    await me.post('/movies').send({ ...second, status: 'watchlist' }).expect(201);
+    const after = (await me.get(`/home/${part}`).expect(200)).body.map(m => m.movie_id);
+    assert.ok(!after.includes(first.movie_id), part);
+    assert.ok(after.includes(second.movie_id), part);
+  }
+});
+
 test('new seasons: only recent ones the user has not seen, of shows they watch', async () => {
   const me = await login();
   const shows = {};

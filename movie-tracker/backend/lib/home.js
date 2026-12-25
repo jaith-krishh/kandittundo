@@ -97,15 +97,24 @@ async function getSuggestions(userId, count = 30) {
   return { personal: seeds.length > 0, items: items.slice(0, count) };
 }
 
-async function getNewMovies() {
-  return interleave(await discoverAll('movie', {
-    'primary_release_date.gte': dateString(NEW_MOVIE_DAYS), 'primary_release_date.lte': dateString()
-  }));
+function withoutWatched(lists, saved) {
+  const watched = new Set(saved.filter(m => m.status === 'watched').map(keyOf));
+  return lists.map(list => list.filter(m => !watched.has(keyOf(m))));
+}
+
+async function getNewMovies(userId) {
+  const [lists, saved] = await Promise.all([
+    discoverAll('movie', {
+      'primary_release_date.gte': dateString(NEW_MOVIE_DAYS), 'primary_release_date.lte': dateString()
+    }),
+    savedTitles(userId)
+  ]);
+  return interleave(withoutWatched(lists, saved));
 }
 
 // New series, narrowed down to the genres this person watches
 async function getNewSeries(userId) {
-  const [lists, saved] = await Promise.all([
+  const [all, saved] = await Promise.all([
     discoverAll('tv', {
       'first_air_date.gte': dateString(NEW_SERIES_DAYS), 'first_air_date.lte': dateString(),
       with_type: '2|4', // miniseries and scripted series
@@ -113,6 +122,7 @@ async function getNewSeries(userId) {
     }),
     savedTitles(userId)
   ]);
+  const lists = withoutWatched(all, saved);
   const genres = favouriteGenres(saved);
   if (!genres.length) return interleave(lists);
   return interleave(lists.map(list => list.filter(m => overlap(m, genres))

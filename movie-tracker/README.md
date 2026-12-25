@@ -56,6 +56,13 @@ Leave `VITE_API_URL` unset when the backend serves the built frontend (it then u
 Suggestions, new releases (English, Malayalam, Tamil, Hindi) and new seasons are worked out in `backend/lib/home.js`.
 The well-known directors shown per language are a plain list of names in `backend/lib/directors.js`.
 
+## Keeping it awake on Render's free plan
+Free services sleep after 15 minutes without a visit. On Render the server visits its own
+`/api/health` every 10 minutes (`backend/lib/keepAwake.js`), and `KEEP_AWAKE=off` turns that off.
+It can't wake itself once asleep, so also let an outside pinger such as cron-job.org or UptimeRobot
+open `https://<your-app>/api/health` every 5-10 minutes. One service awake all month uses about
+744 of the 750 free hours, so this only fits one free service per workspace.
+
 ## Tests and code style
 Run these in `backend` or `frontend`:
 ```bash

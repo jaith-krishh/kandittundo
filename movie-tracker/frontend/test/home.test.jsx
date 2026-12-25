@@ -74,6 +74,17 @@ it('adding a suggestion updates the small lists and marks the card', async () =>
   await waitFor(() => expect(screen.getAllByTitle('Drishyam').length).toBeGreaterThan(0));
 });
 
+it('a film marked as watched leaves the new and suggested rows at once', async () => {
+  parts.suggestions.items.push(title(2, 'English One'));
+  show(<HomePage />);
+  const row = within(await screen.findByRole('region', { name: 'New Movies' }));
+  await userEvent.click(await row.findByText('English One'));
+  await userEvent.click(await screen.findByText('Mark as Watched'));
+  await userEvent.click(screen.getByText('Save'));
+  await waitFor(() => expect(screen.queryByText('English One')).toBeNull());
+  row.getByText('Malayalam One');
+});
+
 it('searches directors and opens the one picked', async () => {
   api.searchPeople.mockResolvedValue([{ person_id: 42, name: 'Lijo Jose Pellissery', photo: null, known_for: ['Jallikattu'], department: 'Directing' }]);
   show(<HomePage />);
@@ -85,13 +96,13 @@ it('searches directors and opens the one picked', async () => {
 });
 
 it('opens the saved entry, not a preview, for a title already in the lists', async () => {
-  const saved = { ...title(1, 'Drishyam'), _id: 'x', status: 'watched', rating: 9.5 };
+  const saved = { ...title(1, 'Drishyam'), _id: 'x', status: 'watchlist', remarks: '' };
   api.getMovieIndex.mockResolvedValue([saved]);
   api.getMovie.mockResolvedValue(saved);
   show(<HomePage />);
-  await screen.findByText('Watched', { selector: '.pill' });
+  await screen.findByText('On Watchlist');
   await userEvent.click(screen.getByText('Drishyam'));
-  await screen.findByText('9.5 / 10');
+  await screen.findByText('Remove'); // only the saved entry's card has this
 });
 
 describe('person page', () => {

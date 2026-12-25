@@ -19,7 +19,7 @@ const send = (label, load) => async (req, res) => {
 };
 
 router.get('/suggestions', send('suggestions', req => home.getSuggestions(req.user._id)));
-router.get('/new-movies', send('new movies', () => home.getNewMovies()));
+router.get('/new-movies', send('new movies', req => home.getNewMovies(req.user._id)));
 router.get('/new-series', send('new series', req => home.getNewSeries(req.user._id)));
 router.get('/new-seasons', send('new seasons', req => home.getNewSeasons(req.user._id)));
 

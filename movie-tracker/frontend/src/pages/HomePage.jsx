@@ -65,23 +65,27 @@ function Directors() {
 const shortDate = (date) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 export default function HomePage() {
-  const { revision } = useMovies();
-  // Suggestions follow the user's lists, but don't reshuffle while they are being looked at
+  const { revision, findSaved } = useMovies();
+  // Follow the user's lists, but don't reshuffle while they are being looked at
   const [openedAt] = useState(revision);
   const suggestions = useData('suggestions', () => getHome('suggestions'), openedAt);
-  const newMovies = useData('new-movies', () => getHome('new-movies'));
-  const newSeries = useData('new-series', () => getHome('new-series'));
+  const newMovies = useData('new-movies', () => getHome('new-movies'), openedAt);
+  const newSeries = useData('new-series', () => getHome('new-series'), openedAt);
   const newSeasons = useData('new-seasons', () => getHome('new-seasons'), revision);
   const [language, setLanguage] = useState('all');
   const [title, setTitle] = useState(null); // any film or show
   const [entry, setEntry] = useState(null); // one of the user's own
 
-  const movies = newMovies.data?.filter(m => language === 'all' || m.original_language === language);
+  // The server leaves out watched titles; this also drops the ones marked as watched just now
+  const unwatched = (titles) => titles?.filter(m => findSaved(m)?.status !== 'watched');
+  const suggested = unwatched(suggestions.data?.items);
+  const newShows = unwatched(newSeries.data);
+  const movies = unwatched(newMovies.data)?.filter(m => language === 'all' || m.original_language === language);
 
   // One row: seasons of the user's shows first, then series they may like
   const seasons = newSeasons.data || [];
   const waiting = [newSeasons, newSeries].some(d => !d.data && !d.error);
-  const series = !waiting || seasons.length || newSeries.data?.length ? [...seasons, ...(newSeries.data || [])] : undefined;
+  const series = !waiting || seasons.length || newShows?.length ? [...seasons, ...(newShows || [])] : undefined;
   const seriesFailed = newSeries.error || newSeasons.error;
 
   return (
@@ -94,9 +98,9 @@ export default function HomePage() {
       </div>
 
       <Row title={suggestions.data?.personal === false ? 'Popular Right Now' : 'Suggested for You'}
-        {...suggestions} data={suggestions.data?.items}
+        {...suggestions} data={suggested}
         empty="Nothing to suggest yet. Add a few films you like.">
-        {suggestions.data?.items.map(m => (
+        {suggested?.map(m => (
           <TitleCard key={mediaKey(m)} movie={m} onClick={() => setTitle(m)} note={m.because && `Like ${m.because}`} />
         ))}
       </Row>
@@ -112,7 +116,7 @@ export default function HomePage() {
           <TitleCard key={`season-${m._id}`} movie={m} onClick={() => setEntry(m)}
             tag={`Season ${m.new_season.number}`} note={`Out ${shortDate(m.new_season.air_date)}`} />
         ))}
-        {newSeries.data?.map(m => <TitleCard key={mediaKey(m)} movie={m} onClick={() => setTitle(m)} />)}
+        {newShows?.map(m => <TitleCard key={mediaKey(m)} movie={m} onClick={() => setTitle(m)} />)}
       </Row>
 
       <Directors />

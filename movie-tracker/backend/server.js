@@ -17,6 +17,7 @@ const { createApp } = require('./app');
 const { initGenreCache } = require('./lib/genreCache');
 const { runMigrations } = require('./lib/migrations');
 const { logError } = require('./lib/http');
+const { keepAwake } = require('./lib/keepAwake');
 
 // Last-resort safety net: log a stray async error instead of taking the whole server down
 process.on('unhandledRejection', (err) => logError('Unhandled promise rejection', err));
@@ -40,4 +41,5 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, (err) => {
   if (err) throw err;
   console.log('Server running on port ' + PORT);
+  keepAwake();
 });
