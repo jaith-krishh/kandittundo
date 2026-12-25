@@ -2,11 +2,9 @@ const express = require('express');
 const User = require('../models/User');
 const Movie = require('../models/Movie');
 const Avatar = require('../models/Avatar');
-const List = require('../models/List');
 const { sendError } = require('../lib/http');
 const { USERNAME_RE, findByUsername, avatarPath } = require('../lib/users');
 const { limiter } = require('../lib/limits');
-const { withImdbRatings } = require('../lib/imdb');
 
 const router = express.Router();
 
@@ -66,24 +64,6 @@ router.get('/user/:username', profileLimiter, async (req, res) => {
     });
   } catch (err) {
     sendError(res, err, 'public profile');
-  }
-});
-
-// GET /api/public/list/:shareId — a list its owner chose to share
-router.get('/list/:shareId', profileLimiter, async (req, res) => {
-  try {
-    const list = await List.findOne({ shareId: req.params.shareId, isPublic: true }).lean();
-    const owner = list && await User.findById(list.userId);
-    if (!owner) return res.status(404).json({ error: 'List not found' });
-    res.json({
-      name: list.name,
-      description: list.description,
-      // Sharing a list doesn't open up a private profile
-      by: owner.isPrivate ? null : { username: owner.username, displayName: owner.displayName },
-      items: await withImdbRatings(list.items)
-    });
-  } catch (err) {
-    sendError(res, err, 'public list');
   }
 });
 

@@ -7,9 +7,10 @@ import YearPicture from '../components/YearPicture';
 import { useMovies } from '../context/MovieContext';
 import { languageName } from '../lib/constants';
 import { longMonth, shortMonth, utcOffset } from '../lib/dates';
-import { titleCount } from '../lib/lists';
 import { useNav } from '../lib/nav';
 import { useData } from '../lib/useData';
+
+const titleCount = (n) => `${n} ${n === 1 ? 'title' : 'titles'}`;
 
 function People({ people }) {
   const { openPerson } = useNav();

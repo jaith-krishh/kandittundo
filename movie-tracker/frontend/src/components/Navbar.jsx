@@ -9,7 +9,6 @@ const NAV = [
   { id: 'home', label: 'Home' },
   { id: 'watchlist', label: 'Watchlist' },
   { id: 'watched', label: 'Watched' },
-  { id: 'lists', label: 'Lists' },
   { id: 'ranking', label: 'Ranking' },
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'timeline', label: 'Timeline' },
@@ -102,8 +101,7 @@ function ProfileDropdown({ user, logout, onOpenSettings, onOpenSearch }) {
   );
 }
 
-export default function Navbar({ page: fullPage, setPage }) {
-  const page = fullPage.split('/')[0]; // one list still belongs to Lists
+export default function Navbar({ page, setPage }) {
   const [open, setOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -191,7 +189,7 @@ export default function Navbar({ page: fullPage, setPage }) {
       {searchedUser && <PublicProfileModal username={searchedUser} onClose={() => setSearchedUser(null)} />}
 
       <style>{`
-        @media (max-width: 1020px) {
+        @media (max-width: 960px) {
           #hamburger { display: block !important; }
           .hide-mobile { display: none !important; }
         }

@@ -2,8 +2,8 @@ import { useMovies } from '../context/MovieContext';
 import TitleFace from './TitleFace';
 
 // A film or show that may not be in the user's lists yet
-// onHide adds a "Not interested" button to titles that aren't saved; onRemove takes a title out of a list
-export default function TitleCard({ movie, onClick, tag, note, onHide, onRemove }) {
+// onHide adds a "Not interested" button to titles that aren't saved
+export default function TitleCard({ movie, onClick, tag, note, onHide }) {
   const status = useMovies().findSaved(movie)?.status;
   const card = (
     <button type="button" className="title-card" onClick={onClick}>
@@ -14,13 +14,12 @@ export default function TitleCard({ movie, onClick, tag, note, onHide, onRemove 
       </TitleFace>
     </button>
   );
-  if (!onRemove && (!onHide || status)) return card;
+  if (!onHide || status) return card;
   return (
     <div className="title-card-wrap">
       {card}
-      <button type="button" className="title-card-hide" onClick={onRemove || onHide}
-        title={onRemove ? 'Remove from list' : 'Not interested'}
-        aria-label={onRemove ? `Remove ${movie.title} from this list` : `Not interested in ${movie.title}`}>×</button>
+      <button type="button" className="title-card-hide" onClick={onHide}
+        title="Not interested" aria-label={`Not interested in ${movie.title}`}>×</button>
     </div>
   );
 }

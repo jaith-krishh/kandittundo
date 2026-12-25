@@ -6,8 +6,6 @@ import HomePage from './pages/HomePage';
 import PersonPage from './pages/PersonPage';
 import WatchlistPage from './pages/WatchlistPage';
 import WatchedPage from './pages/WatchedPage';
-import ListsPage from './pages/ListsPage';
-import ListPage from './pages/ListPage';
 import YearPage from './pages/YearPage';
 import RankingPage from './pages/RankingPage';
 import DashboardPage from './pages/DashboardPage';
@@ -19,14 +17,12 @@ import ProfileSetupPage from './pages/ProfileSetupPage';
 import LoadingScreen from './components/LoadingScreen';
 import DotsBackground from './components/DotsBackground';
 import PublicProfilePage from './pages/PublicProfilePage';
-import PublicListPage from './pages/PublicListPage';
 import { NavContext } from './lib/nav';
 
 const PAGES = {
   home: HomePage,
   watchlist: WatchlistPage,
   watched: WatchedPage,
-  lists: ListsPage,
   ranking: RankingPage,
   dashboard: DashboardPage,
   timeline: TimelinePage,
@@ -34,10 +30,9 @@ const PAGES = {
   random: RandomPage
 };
 
-// Pages about one thing: /person/123, /lists/<id>, /year/2026
+// Pages about one thing: /person/123, /year/2026
 const DETAIL_PAGES = [
   [/^person\/(\d+)$/, PersonPage],
-  [/^lists\/([0-9a-f]{24})$/, ListPage],
   [/^year\/((?:19|20)\d\d)$/, YearPage]
 ];
 
@@ -82,12 +77,12 @@ function AppInner() {
   const nav = useMemo(() => ({ openPage: setPage, openPerson: (id) => setPage(`person/${id}`) }), [setPage]);
 
   const path = window.location.pathname;
-  if (/^\/(u|list)\//.test(path)) {
-    const [, kind, name] = path.split('/');
+  if (path.startsWith('/u/')) {
+    const username = path.split('/')[2] || '';
     return (
       <>
         <DotsBackground />
-        {kind === 'u' ? <PublicProfilePage username={name} /> : <PublicListPage shareId={name} />}
+        <PublicProfilePage username={username} />
       </>
     );
   }
@@ -106,7 +101,7 @@ function AppInner() {
       <DotsBackground />
       <Navbar page={page} setPage={setPage} />
       <main style={{ maxWidth: 1200, margin: '0 auto', padding: '24px 16px' }}>
-        {/* The key gives every person, list and year a fresh page, also when going from one to another */}
+        {/* The key gives every person and year a fresh page, also when going from one to another */}
         <Page key={page} id={id} />
       </main>
     </MovieProvider>

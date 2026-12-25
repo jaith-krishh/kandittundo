@@ -4,7 +4,6 @@ const User = require('../models/User');
 const Movie = require('../models/Movie');
 const Avatar = require('../models/Avatar');
 const Hidden = require('../models/Hidden');
-const List = require('../models/List');
 const requireAuth = require('../middleware/auth');
 const { sendError } = require('../lib/http');
 const { FRONTEND_URL } = require('../lib/config');
@@ -120,7 +119,6 @@ router.delete('/account', requireAuth, async (req, res) => {
     await Movie.deleteMany({ userId: req.user._id });
     await Avatar.deleteOne({ userId: req.user._id });
     await Hidden.deleteMany({ userId: req.user._id });
-    await List.deleteMany({ userId: req.user._id });
     await User.findByIdAndDelete(req.user._id);
     endSession(req, res, 'Account deleted successfully');
   } catch (err) {
