@@ -1,4 +1,5 @@
 const { createCache } = require('./cache');
+const { countedSeasons } = require('./reviewExceptions');
 const { getTitle } = require('./titles');
 const { tmdbGet } = require('./tmdbClient');
 
@@ -34,13 +35,13 @@ async function getSeasonsMinutes(id, seasons) {
 }
 
 // Time spent on a saved show: the seasons ticked as watched. A finished show without any ticked was seen in full.
-async function getShowMinutes(show) {
+async function getShowMinutes(show, year) {
   let seasons = [...new Set((show.season_ratings || []).map(s => s.season))];
   if (!seasons.length) {
     if (show.status !== 'watched' || show.watch_status === 'dropped') return 0;
     seasons = (await getTitle('tv', show.movie_id)).seasons.map(s => s.number);
   }
-  return getSeasonsMinutes(show.movie_id, seasons);
+  return getSeasonsMinutes(show.movie_id, countedSeasons(show.movie_id, seasons, year));
 }
 
 module.exports = { getShowMinutes };

@@ -1,6 +1,7 @@
 const Movie = require('../models/Movie');
 const { mapLimit } = require('./mapLimit');
 const { rankByYear } = require('./ranking');
+const { SKIPPED_MONTHS } = require('./reviewExceptions');
 const { monthKey, offsetMinutes } = require('./stats');
 const { getTitle } = require('./titles');
 const { getShowMinutes } = require('./watchTime');
@@ -9,8 +10,6 @@ const TOP = 5;
 const BEST = 10;
 const MAX_LOOKUPS = 1000; // stays below the size of the title cache
 const PARALLEL = 10;
-// Months that say nothing about the year, because many older films were added at once
-const SKIPPED_MONTHS = ['2026-03'];
 
 // Most frequent first, A-Z when equal
 const countUp = (names) => {
@@ -65,7 +64,7 @@ async function getYearPeople(userId, year, tz) {
   const films = rankByYear(watched, tz).filter(m => m.media_type === 'movie').slice(-MAX_LOOKUPS);
   const shows = [...watched.filter(m => m.media_type === 'tv'), ...ongoing].slice(-MAX_LOOKUPS);
   const details = await mapLimit(films, PARALLEL, m => getTitle('movie', m.movie_id));
-  const showMinutes = await mapLimit(shows, PARALLEL, getShowMinutes).catch(() => []); // the rest still counts
+  const showMinutes = await mapLimit(shows, PARALLEL, m => getShowMinutes(m, year)).catch(() => []); // the rest still counts
   const minutes = [...details.map(d => d?.runtime), ...showMinutes].reduce((sum, n) => sum + (n || 0), 0);
 
   // Directors and actors come from the new films of the year, the user's favourites first

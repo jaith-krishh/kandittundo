@@ -90,3 +90,28 @@ test('hours include the seasons of shows that were watched, also of shows not fi
   assert.equal(await hours(2025), 8);
   assert.equal((await me.get('/movies/year/2026').expect(200)).body.shows, 3); // ongoing isn't finished, so not counted
 });
+
+test('seasons really watched in an earlier year are left out of the hours of 2026', async () => {
+  const me = await login();
+  ctx.tmdb = (path, params) => {
+    const show = { seasons: [1, 2, 3, 4, 5].map(n => ({ season_number: n, air_date: '2020-01-01' })) };
+    // Season 1 takes 1 hour, season 2 takes 2...
+    for (const [, n] of params.append_to_response.matchAll(/season\/(\d+)/g)) show[`season/${n}`] = { episodes: [{ air_date: '2020-01-01', runtime: n * 60 }] };
+    return show;
+  };
+  const expected = { 100088: 14, 70523: 0, 1403: 0, 4607: 9, 48866: 9, 62286: 0, 1405: 0, 93405: 5, 124411: 5, 75006: 5, 93352: 5, 1402: 12, 999: 15 };
+  let total = 0;
+  for (const [id, hours] of Object.entries(expected)) {
+    await me.post('/movies').send(movie({ movie_id: Number(id), media_type: 'tv', date_watched: '2026-05-01T10:00:00Z' })).expect(201);
+    total += hours;
+    assert.equal((await me.get('/movies/year/2026/people').expect(200)).body.hours, total, `show ${id}`);
+  }
+  // The last season is the last one watched
+  const { body } = await me.get('/movies?q=&status=watched');
+  const squidGame = body.movies.find(m => m.movie_id === 93405);
+  await me.put(`/movies/${squidGame._id}`).send({ season_ratings: [{ season: 2 }, { season: 1 }] }).expect(200);
+  assert.equal((await me.get('/movies/year/2026/people')).body.hours, total - 3);
+  // Another year counts everything
+  await me.put(`/movies/${squidGame._id}`).send({ date_watched: '2025-05-01T10:00:00Z' }).expect(200);
+  assert.equal((await me.get('/movies/year/2025/people')).body.hours, 3);
+});
